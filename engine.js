@@ -14,18 +14,22 @@ const FX = {spara:'r', scippo:'1p', sgambetto:'ap', duello:'a', pugno:'1', ragti
 const LIMIT = ['spara', 'sventagliata', 'knife', 'rapina', 'mira'], COST = ['ragtime', 'rissa', 'springfield', 'tequila', 'whisky'];
 const HOSTILE = new Set('spara scippo sgambetto duello pugno ragtime springfield sventagliata tomahawk colpo flintlock freccia squaw knife rapina mira cancan conestoga derringer caccia pepperbox pugnale frusta grimaldello c_passenger gattabuia serpente bomba c_lumber'.split(' '));
 
+// quanto è credibile che un ruolo faccia del male, o del bene, a un altro
+const HARM = {vice:{sceriffo:.04, vice:.3, fuori:.9, rinnegato:.65}, fuori:{sceriffo:1, vice:.6, fuori:.22, rinnegato:.45}, rinnegato:{sceriffo:.2, vice:.5, fuori:.75, rinnegato:.6}};
+const HELP = {vice:{sceriffo:1, vice:.8, fuori:.15, rinnegato:.3}, fuori:{sceriffo:.06, vice:.2, fuori:1, rinnegato:.4}, rinnegato:{sceriffo:.5, vice:.4, fuori:.4, rinnegato:.4}};
+
 class Game {
   // names:[{name,bot}], hooks:{ask(pid,req), view(ev), pause(ms)}, log: risposte già date (ripresa), exp: espansioni scelte
   constructor(names, seed, hooks, log, exp) {
     const X = this.exp = new Set(exp || []), n = names.length;
-    this.rng = rngOf(seed); this.hooks = hooks; this.log = log || []; this.li = 0; this.lines = []; this.reqN = 0;
+    this.rng = rngOf(seed); this.hooks = hooks; this.log = log || []; this.li = 0; this.lines = []; this.reqN = 0; this.acts = []; this.idea = new Map();
     this.deck = []; this.pile = []; this.centre = null; this.ids = 0; this.tn = 0;
     for (const e in DECKS) if (e === 'base' || X.has(e)) for (const k in DECKS[e]) for (const s of DECKS[e][k].split(' ')) this.deck.push({id:++this.ids, k, c:s[0], v:+s.slice(1)});
     this.total = this.deck.length; this.shuffle(this.deck);
     const roles = this.shuffle(ROLESET[n].split(' ')), chars = this.shuffle(Object.keys(CHARS).filter(k => X.has('legends') ? !CHARS[k].x : !CHARS[k].x || X.has(CHARS[k].x)));
     this.solo = n === 3; this.free = chars.slice(n);
     this.ps = names.map((x, i) => { const max = CHARS[chars[i]].hp + (roles[i] === 'sceriffo' ? 1 : 0);
-      return {id:i, name:x.name, bot:!!x.bot, role:roles[i], ch:chars[i], hp:max, max, hand:[], table:[], alive:true, sus:0, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:this.solo || roles[i] === 'sceriffo'}; });
+      return {id:i, name:x.name, bot:!!x.bot, role:roles[i], ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:this.solo || roles[i] === 'sceriffo'}; });
     this.seats = this.ps.map(p => p.id); this.sheriff = this.ps.find(p => p.role === 'sceriffo') || null;
     this.first = (this.sheriff || this.ps.find(p => p.role === 'vice')).id; this.turn = this.first;
     // mazzi delle espansioni
@@ -205,19 +209,44 @@ class Game {
     if (w) { this.winner = w; throw OVER; }
   }
   heal(p, n = 1) { if (p.ghost || !p.alive) return; while (n-- > 0 && p.hp < p.max) { p.hp++; if (p.id === this.turn) this.healed = true; this.emit({t:'heal', p:p.id}); } }
-  // sospetti pubblici: li usano solo i bot. Positivo = contro lo Sceriffo
-  blame(p, q, k = 1) { const s = this.sheriff; if (!s || p === q || p === s) return; if (q === s) p.sus += 2 * k; else if (q.sus > 0) p.sus -= k; else if (q.sus < 0) p.sus += k; }
-  foe(p, q) { // >0 nemico, <0 amico: solo informazioni pubbliche più il proprio ruolo
+  // --- che idea si fanno i bot. Nessuno legge i ruoli coperti: contano le carte ruolo del tavolo, quelle scoperte, la propria e ciò che ognuno ha fatto agli altri
+  // k > 0 azione ostile, k < 0 aiuto; far: poteva colpire anche lo Sceriffo e non l'ha fatto
+  blame(p, q, k = 1, far) { if (!this.sheriff || p === q) return; this.acts.push({a:p.id, q:q.id, k, far:!!far, back:this.acts.some(x => x.k > 0 && x.a === q.id && x.q === p.id)}); this.idea.clear(); }
+  forget(l) { this.acts = l ? this.acts.filter(x => !l.includes(x.a) && !l.includes(x.q)) : []; this.idea.clear(); for (const p of this.ps) p.mood = null; }
+  // probabilità dei ruoli coperti secondo p: prova tutte le distribuzioni possibili e pesa ognuna con le azioni viste
+  guess(p) {
+    const key = p.id + ':' + this.ps.map(q => q.known ? 1 : 0).join(''), old = this.idea.get(key); if (old) return old;
+    const hid = this.ps.filter(q => q !== p && !q.known).map(q => q.id), left = {vice:0, fuori:0, rinnegato:0}, seen = {}, out = {}, lv = p.lv;
+    for (const r of ROLESET[this.ps.length].split(' ')) if (r in left) left[r]++;
+    for (const q of this.ps) if (q === p || q.known) { seen[q.id] = q.role; if (q.role in left) left[q.role]--; }
+    for (const i of hid) out[i] = {vice:0, fuori:0, rinnegato:0};
+    // il principiante ricorda poco e capisce solo i gesti evidenti
+    let acts = this.acts.filter(x => !(x.a in seen)); if (!lv) acts = acts.filter(x => x.q in seen && x.q !== p.id).slice(-4);
+    const pow = [.5, .8, 1][lv]; let tot = 0;
+    const go = i => {
+      if (i === hid.length) { let w = 1; for (const x of acts) { let l = (x.k > 0 ? HARM : HELP)[seen[x.a]][seen[x.q]]; if (lv > 1 && x.far && seen[x.a] === 'fuori') l *= .55; w *= l ** (pow * (lv > 1 && x.back ? .5 : 1)); } tot += w; for (const h of hid) out[h][seen[h]] += w; return; }
+      for (const r in left) if (left[r] > 0) { left[r]--; seen[hid[i]] = r; go(i + 1); left[r]++; }
+      delete seen[hid[i]];
+    };
+    go(0); for (const h of hid) for (const r in left) out[h][r] /= tot || 1;
+    this.idea.set(key, out); return out;
+  }
+  // il carattere cambia da bot a bot e da partita a partita: chi è prudente, chi spara subito, chi all'inizio si nasconde
+  mood(p) { return p.mood || (p.mood = {b:Math.random() * .4 - .16, hide:p.lv && Math.random() < .35 ? this.tn + this.ps.length * (1 + Math.random()) : 0}); }
+  foe(p, q) { // >0 nemico, <0 amico
     if (p === q) return -4;
     if (this.ev('wildwest')) return 1.2;
     if (this.solo) { const prey = this.ps.find(x => x.role === PREY[p.role]); return prey.alive ? (q === prey ? 2 : .5) : 2; }
-    const s = this.sheriff, me = p.team || p.role;
-    if (q.known && q !== s) { const r = q.team || q.role; return me === 'fuori' ? (r === 'fuori' ? -1.5 : 1.3) : me === 'rinnegato' ? .8 : r === 'vice' ? -2 : 1.5; }
-    const dep = this.real.filter(x => x.role === 'vice' && !x.known).length - (p.role === 'vice' ? 1 : 0);
-    if (me === 'sceriffo' || me === 'vice') { if (q === s) return -5; if (dep <= 0) return 1 + Math.min(1, Math.max(0, q.sus) / 4); return q.sus > 0 ? 1 + Math.min(1, q.sus / 4) : q.sus < 0 ? -.6 : .35; }
-    if (me === 'fuori') return q === s ? 2.2 : q.sus > 0 ? -.4 : q.sus < 0 ? 1.1 : .3;
-    if (q === s) return this.real.length === 2 ? 3 : -1;
-    return q.sus > 0 ? 1.2 : q.sus < 0 ? .8 : .7;
+    const s = this.sheriff, me = p.team || p.role, law = me === 'sceriffo' || me === 'vice', m = this.mood(p), hide = m.hide > this.tn && s.hp > 2 && p.hp > 1;
+    if (q === s) return law ? -5 : me === 'fuori' ? hide ? .2 : 2.2 : this.real.length === 2 ? 3 : hide && s.hp > 3 ? .5 : -1;
+    const r = q.team || q.role, P = q.known ? {vice:+(r === 'vice'), fuori:+(r === 'fuori'), rinnegato:+(r === 'rinnegato')} : this.guess(p)[q.id], b = q.known ? 0 : m.b;
+    if (law) return P.fuori * 1.5 + P.rinnegato * 1.3 - P.vice * 2 + b;
+    if (me === 'fuori') return P.vice * 1.3 + P.rinnegato * .9 - P.fuori * 1.5 + b;
+    if (p.lv > 1) { // il Rinnegato esperto tiene in equilibrio le due parti
+      let F = 0, L = 1; for (const x of this.real) if (x !== p && x !== s) { const y = x.team || x.role, G = x.known ? null : this.guess(p)[x.id]; F += G ? G.fuori : +(y === 'fuori'); L += G ? G.vice : +(y === 'vice'); }
+      return F >= L ? P.fuori * 1.4 + P.vice * .3 + P.rinnegato * .8 : P.fuori * .5 + P.vice * 1.4 + P.rinnegato * .8;
+    }
+    return .8 + b;
   }
 
   // --- colpi e difese
@@ -269,7 +298,7 @@ class Game {
         const ids = need > 0 ? this.misses(q).map(x => x.id) : [];
         if (need > 0 && ids.length >= need) {
           const a = await this.cards(q, `${nm} ti spara!`, ids, need, {pass:'Incassa il colpo', why:'miss', from:p ? p.id : null, hint:() => ({ids:this.low(q, ids).slice(0, need)})});
-          if (a) { need = 0; for (const i of a) cancelled.push(await this.useMiss(q, i, c)); }
+          if (a) { need = 0; for (const i of a) cancelled.push(await this.useMiss(q, i, c, a)); }
         }
       }
     } finally { this.dodging = null; }
@@ -290,11 +319,11 @@ class Game {
     if (w && w.k === 'shotgun' && q.alive && q.hand.length && p !== q) { const a = await this.cards(q, 'Shotgun: scarta una carta', q.hand.map(x => x.id), 1); this.toss(q, a[0]); this.emit(); }
     return true;
   }
-  async useMiss(q, id, shot) {
+  async useMiss(q, id, shot, all = []) {
     const c = this.own(q, id);
     if (q.table.includes(c)) {
       if (c.k === 'cassa') { this.spend(q, c, 2); return null; }
-      if (c.k === 'c_caboose') { const x = await this.pick(q, 'Caboose: quale carta blu scarti?', q.table.filter(t => t !== c && blue(t)), {hint:() => ({id:q.table.filter(t => t !== c && blue(t)).sort((a, b) => U(a) - U(b))[0].id})}); this.emit({t:'play', p:q.id, card:this.toss(q, x.id)}); return null; }
+      if (c.k === 'c_caboose') { let l = q.table.filter(t => t !== c && blue(t)); const o = l.filter(t => !all.includes(t.id)); if (o.length) l = o; else return this.emit({t:'play', p:q.id, card:this.toss(q, id)}), null; const x = await this.pick(q, 'Caboose: quale carta blu scarti?', l, {hint:() => ({id:l.slice().sort((a, b) => U(a) - U(b))[0].id})}); this.emit({t:'play', p:q.id, card:this.toss(q, x.id)}); return null; }
       this.emit({t:'play', p:q.id, card:this.toss(q, id)}); if (c.k === 'bibbia') this.draw(q, 1); return null;
     }
     this.toss(q, id); this.emit({t:'play', p:q.id, card:c}); await this.pause(500); this.molly(q);
@@ -406,7 +435,7 @@ class Game {
   async act1(p, a) {
     const o = this.options(p).find(x => x.o === a.o), q = a.target == null ? null : this.ps[a.target], c = o.id ? this.own(p, o.id) : null, k = o.k;
     if (['card', 'bang', 'put', 'use', 'bag', 'sacco', 'lee', 'spot', 'will', 'flower', 'rose', 'dbl', 'rimb', 'gold'].includes(o.x)) this.played++;
-    const fire = q ? q !== p && HOSTILE.has(k) || o.x === 'rimb' : false; if (q && (fire || k === 'spara')) this.blame(p, q);
+    const fire = q ? q !== p && HOSTILE.has(k) || o.x === 'rimb' : false; if (q && (fire || k === 'spara')) this.blame(p, q, 1, this.sheriff && q !== this.sheriff && o.t.includes(this.sheriff.id)); else if (q && q !== p && ['tequila', 'bicchierino', 'fantasma'].includes(k)) this.blame(p, q, -1);
     if (c && c.id === this.must) this.must = null;
     const bell = this.bell; const lay = async big => { this.toss(p, c.id); this.lastK = c.k; this.say(`${p.name}: ${big || o.l}${q ? ' su ' + (q === p ? 'se stesso' : q.name) : ''}.`); this.emit({t:'play', p:p.id, card:c, to:q ? q.id : undefined, big:big || CARDS[k].n, s:k}); await this.pause(1000); };
     switch (o.x) {
@@ -621,7 +650,7 @@ class Game {
   }
   async nextWild(p) {
     if (!this.wild.length) return; this.wws = this.wild.pop(); const E = EVENTS[this.wws]; this.say(`Wild West Show: ${E.n}. ${E.d}`); this.emit({t:'event', k:this.wws}); await this.pause(2600);
-    if (this.wws === 'helena' && await this.flip(p, 'Helena Zontero', c => this.red(c))) { const l = this.real.filter(q => q !== this.sheriff), r = this.shuffle(l.map(q => q.role)); l.forEach((q, i) => { q.role = r[i]; q.known = this.solo; q.sus = 0; }); this.say('I ruoli sono stati rimescolati.'); this.emit({t:'roles'}); await this.pause(1200); }
+    if (this.wws === 'helena' && await this.flip(p, 'Helena Zontero', c => this.red(c))) { const l = this.real.filter(q => q !== this.sheriff), r = this.shuffle(l.map(q => q.role)); l.forEach((q, i) => { q.role = r[i]; q.known = this.solo; }); this.forget(); this.say('I ruoli sono stati rimescolati.'); this.emit({t:'roles'}); await this.pause(1200); }
     if (this.wws === 'wildwest') this.checkWin();
   }
   async dorothy(p, q) {
@@ -644,7 +673,7 @@ class Game {
     if (f && await this.may(p, 'La pista dell\'Oregon: rinunci alla prima carta per l\'Impresa?', 'Rinuncia', () => p.hand.length > 2, 'f_pista')) { await this.featWon(p, 'pista'); skip = true; n--; }
     this.mine = this.ev('miniera');
     try {
-      if (A('pat') && !skip) { const l = this.others(p).filter(q => q.table.length); if (l.length && await this.may(p, 'Prendi una carta in gioco invece di pescare?', 'Prendi dal tavolo', () => l.some(q => this.foe(p, q) > .3 && q.table.some(c => U(c) > 6)))) { const q = await this.who(p, 'Da chi?', l), c = await this.pick(p, 'Quale carta?', q.table); await this.strip(p, q, c.id, true); if (plus) this.draw(p, plus); return; } }
+      if (A('pat') && !skip) { const l = this.others(p).filter(q => q.table.length); if (l.length && await this.may(p, 'Prendi una carta in gioco invece di pescare?', 'Prendi dal tavolo', () => Math.random() < .75 && l.some(q => this.foe(p, q) > .3 && q.table.some(c => U(c) > 6)))) { const q = await this.who(p, 'Da chi?', l), c = await this.pick(p, 'Quale carta?', q.table); await this.strip(p, q, c.id, true); if (plus) this.draw(p, plus); return; } }
       if (A('evelyn')) { const hit = []; while (n > 0) { const l = this.reach(p, 'spara').filter(q => !hit.includes(q)), q = l.length && await this.who(p, `Rinunci a una carta (${n} rimaste) per un Bang!?`, l, {pass:'No, pesco', min:.9}); if (!q) break; hit.push(q); n--; this.blame(p, q); this.emit({t:'shot', p:p.id, to:q.id}); await this.pause(600); await this.shoot(p, q); if (!p.alive) return; } }
       const look = m => { const l = []; while (m-- > 0) { const c = this.top(); if (c) l.push(c); } return l; };
       if (A('claus') && n > 1) { const cs = look(this.alive.length + 1), keep = Math.min(2, n); const got = []; while (got.length < keep && cs.length) { const c = await this.pick(p, 'Claus: quale carta tieni?', cs); cs.splice(cs.indexOf(c), 1); got.push(c); } p.hand.push(...got); for (const q of this.others(p)) { if (!cs.length) break; const c = await this.pick(p, `Quale carta dai a ${q.name}?`, cs, {hint:() => ({id:cs.slice().sort((a, b) => (U(b) - U(a)) * (this.foe(p, q) > 0 ? -1 : 1))[0].id})}); cs.splice(cs.indexOf(c), 1); q.hand.push(c); this.emit({t:'draw', p:q.id, k:1}); } this.pile.push(...cs); this.emit({t:'draw', p:p.id, k:2}); n -= 2; }
@@ -718,7 +747,7 @@ class Game {
   async disguise(p) { const base = BASE.filter(k => !this.ps.some(q => q.ch === k)); if (p.grey && !await this.may(p, `Tieni ${p.grey.map(k => CHARS[k].n).join(' e ')} o cambi?`, 'Cambia personaggi', () => 0)) return; p.grey = this.shuffle(base).slice(0, 2); this.say(`${p.name} si traveste da ${p.grey.map(k => CHARS[k].n).join(' e ')}.`); this.emit({t:'note', p:p.id, x:p.grey.map(k => CHARS[k].n).join(' + ')}); await this.pause(900); }
   // chi rientra dall'eliminazione al proprio turno
   async revive(s) {
-    if (this.ev('camposanto')) { const l = this.ps.filter(q => !q.alive), r = this.shuffle(l.map(q => q.role)); s.role = r[0]; l.filter(q => q !== s).forEach((q, i) => q.role = r[i + 1]); s.known = this.solo; s.team = null; s.hp = 1; s.sus = 0; }
+    if (this.ev('camposanto')) { const l = this.ps.filter(q => !q.alive), r = this.shuffle(l.map(q => q.role)); s.role = r[0]; l.filter(q => q !== s).forEach((q, i) => q.role = r[i + 1]); s.known = this.solo; s.team = null; s.hp = 1; this.forget([s.id]); }
     else if (this.ev('deadman') && this.firstDead === s.id && !s.dm) { s.dm = 1; s.hp = 2; s.alive = true; this.draw(s, 2); }
     else if (this.ev('citta') || this.exp.has('shadow')) { s.ghost = 'temp'; s.hp = 0; if (s.role === 'rinnegato' && this.exp.has('shadow') && !this.solo) { const d = this.ps.filter(q => q !== s && q.known && (!q.alive || q.ghost)), law = 1 + d.filter(q => q.role === 'vice').length, out = d.filter(q => q.role === 'fuori').length; s.team = law > out ? 'vice' : 'fuori'; this.say(`${s.name}, Rinnegato ombra, gioca con ${s.team === 'vice' ? 'la legge' : 'i Fuorilegge'}.`); } }
     else return false;
@@ -771,27 +800,32 @@ const fallback = r => r.type === 'cards' ? (r.pass ? {} : {ids:r.ids.slice(0, r.
 const HIT = {spara:3, duello:3, scippo:5, sgambetto:4.5, gattabuia:4, pugno:3.5, ragtime:3.5, springfield:2.6, sventagliata:3.4, tomahawk:3.6, colpo:3.6, flintlock:3.6, freccia:3.3, squaw:4.5, knife:3.2, rapina:3, mira:3.6, cancan:4, conestoga:5, derringer:4, caccia:3.6, pepperbox:3.6, pugnale:3.4, frusta:3.6, grimaldello:4.6, c_passenger:4.6, serpente:3.5, bomba:3.5, taglia:3, c_sleeper:1.5, sid:3.5, doc:1.6, flint:4, mexicali:3, jacky:2.6, ricercato:2.5, dorothy:.8};
 function botAnswer(g, pid, r) {
   const p = g.ps[pid];
+  const lv = p.lv, luck = Math.random;
+  // il principiante ogni tanto si dimentica di difendersi, o sceglie a caso
+  if (!lv && r.type === 'cards' && r.pass && p.hp > 1 && luck() < .3) return {};
+  if (!lv && r.type === 'choice' && luck() < .3) return {v:r.opts[luck() * r.opts.length | 0].v};
   if (g.hint && r.type !== 'play') { const h = g.hint(); if (valid(r, h, g)) return h; }
   if (r.type === 'cards') return {ids:g.low(p, r.ids).slice(0, r.k)};
   if (r.type === 'pick') { const s = r.cards.slice().sort((a, b) => U(b) - U(a)); return {id:(r.back ? s[s.length - 1] : s[0]).id}; }
   if (r.type === 'choice') return {v:r.opts[0].v};
-  let best = {end:1}, top = 0; const put = (s, a) => { s += Math.random() * .4; if (s > top + .2) { top = s; best = a; } };
+  let best = {end:1}, top = 0; const put = (s, a) => { s += luck() * [3, .4, .15][lv]; if (s > top + .2) { top = s; best = a; } };
   const shots = g.bangs(p).length, need = p.ghost ? 0 : p.max - p.hp, H = p.hand.length, spare = H > p.hp;
   for (const o of r.opts) {
+    if (!lv && !r.must && luck() < .22) continue;
     const a = {o:o.o}, c = o.id ? g.own(p, o.id) : null, k = o.k; let m = o.id === r.must ? 6 : 0;
-    if (o.t) for (const t of o.t) { const q = g.ps[t], b = {...a, target:t}; let e = g.foe(p, q) * (q.hp <= 1 && !q.ghost ? 1.3 : 1); if (q.ghost) e *= .4; if (o.pick) b.pick = o.pick === 't' ? q.table.slice().sort((x, y) => U(y) - U(x))[0].id : g.best(p, q);
+    if (o.t) for (const t of o.t) { const q = g.ps[t], b = {...a, target:t}; let e = g.foe(p, q) * (q.ghost ? .4 : lv > 1 ? 1 + .22 * Math.max(0, 4 - q.hp) : q.hp <= 1 ? 1.3 : 1); if (o.pick) b.pick = o.pick === 't' ? q.table.slice().sort((x, y) => U(y) - U(x))[0].id : g.best(p, q);
       if (k === 'fantasma' || k === 'bicchierino' || k === 'tequila') { e = q === p ? 1 : -e; put(e > 0 ? 3 * e + m : m, b); continue; }
-      if (e <= .25) { put(m, b); continue; } if (k === 'duello' && shots < 1) continue;
+      if (e <= .25) { put(m, b); continue; } if (k === 'duello' && (lv > 1 ? shots < Math.min(2, q.hand.length) : shots < 1)) continue;
       if (o.x === 'bang' && c.k !== 'spara' && (U(c) > 6 || c.k === 'schivata' && p.hand.filter(x => x.k === 'schivata').length < 2)) continue;
       if (o.x === 'bang' && c.k !== 'spara' && !spare && p.hand.some(x => x.k === 'spara')) continue;
       if (o.x === 'buy') e *= .75; put((HIT[k] || 3) * e + (o.x === 'lee' ? -.5 : 0) + m, b); }
     else {
-      const w = CARDS[k] && CARDS[k].w, foes = g.others(p).reduce((s, q) => s + g.foe(p, q) * (q.hp <= 1 ? 1.5 : 1), 0); let s = 5;
+      const w = CARDS[k] && CARDS[k].w, foes = g.others(p).reduce((s, q) => s + g.foe(p, q) * (q.hp <= 1 ? 1.5 : 1), 0); let s = 5; const sip = lv > 1 && p.hp > 2 && !spare && need < 2 ? 0 : 1;
       if (o.x === 'put') { if (w) { const cur = p.table.find(W); s = k === 'raffica' ? shots > 2 ? 6 : cur ? 0 : 5 : !cur || W(cur) < w && !(cur.k === 'raffica' && shots > 1) ? 6 + w / 5 : 0; } else s = k === 'dinamite' ? (p.role === 'sceriffo' ? 0 : 1) : CARDS[k].u + 1; }
       else if (o.x === 'feat') s = {frontiera:H < 2 ? 4 : 0, uomo:p.hp > 3 ? 2 : 0, eroe:p.table.some(x => blue(x) && U(x) < 6) ? 2 : 0, bottiglia:need ? 0 : 3}[k] ?? 5, g.did.has(k) && (s = 8);
       else if (o.x === 'car') s = 4; else if (o.x === 'junk') s = g.foe(p, g.ps[o.i]) > .8 && p.gold > 5 ? 2 : 0;
       else if (o.x === 'jose') s = U(c) < 7 || spare ? 5 : 0; else if (o.x === 'will') s = U(c) < 5 ? 3 : 0; else if (o.x === 'gold') s = need ? 0 : 3;
-      else s = {birra:need * 4, fusto:need * 4, borraccia:need * 3, giro:need ? 2.5 : 0, whisky:need > 1 ? 5 : need * 2, ultimogiro:need * 4, cicchetto:need * 4, zaino:need * 4, cerotto:spare ? 3 : 0, wengam:p.hp > 3 && H < 3 ? 3 : 0, mitraglia:foes * 3, agguato:foes * 3, howitzer:foes * 3, bandidos:foes * 2.4, rissa:foes * 2, poker:foes * 2.6, c_circus:foes * 1.6, ruggine:3,
+      else s = {birra:need * 4 * sip, fusto:need * 4, borraccia:need * 3, giro:need ? 2.5 : 0, whisky:need > 1 ? 5 : need * 2, ultimogiro:need * 4, cicchetto:need * 4, zaino:need * 4, cerotto:spare ? 3 : 0, wengam:p.hp > 3 && H < 3 ? 3 : 0, mitraglia:foes * 3, agguato:foes * 3, howitzer:foes * 3, bandidos:foes * 2.4, rissa:foes * 2, poker:foes * 2.6, c_circus:foes * 1.6, ruggine:3,
         bottega:4, tornado:4, mostwanted:3, ricarica:3, campanile:0, c_express:H < 2 ? 5 : 0, scambio:2, vapore:2, rosa:foes > 0 ? 1 : 0, corsaoro:9, rum:need * 2.5, bass:spare ? 3 : 0, frankie:5, ringo:2, sancho:7, zippy:2, josh:3, raddie:5, setaccio:5, c_cattle:3, c_coal:4, c_lounge:6, c_mail:7}[k] ?? (EQUIP[k] ? 6 : 8);
       put(s + (s > 0 || m ? m : 0), a);
     }

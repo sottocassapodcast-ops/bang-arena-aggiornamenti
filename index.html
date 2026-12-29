@@ -11,14 +11,16 @@
 <link rel="preload" href="fonts/bronco.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="fonts/bangers.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="lingua.js"></script>
 </head>
 <body>
 <main id="home" class="intro">
   <div class="sky"></div>
   <div class="sun"></div><div class="dust"></div>
   <div class="logo" id="logo"><h1 aria-label="BANG!"><img class="lt" src="img/logo1.webp" alt="" style="left:0.75%;top:2.94%;width:23.65%"><img class="lt" src="img/logo2.webp" alt="" style="left:20.95%;top:2.66%;width:22.75%"><img class="lt" src="img/logo3.webp" alt="" style="left:43.3%;top:2.39%;width:26.25%"><img class="lt" src="img/logo4.webp" alt="" style="left:67.05%;top:1.47%;width:21.65%"><img class="lt" src="img/logo5.webp" alt="" style="left:88.0%;top:2.11%;width:11.2%"></h1><b class="flash"></b></div>
+  <div class="lang" id="lingua" data-raw role="group" aria-label="Lingua / Language"><button data-lang="it">IT</button><button data-lang="en">EN</button></div>
   <nav id="menu"></nav>
-  <p class="legal">BANG! è un gioco di Emiliano Sciarra. Illustrazioni e marchio © dV Giochi.</p>
+  <p class="legal">BANG! è un gioco di Emiliano Sciarra. Illustrazioni e marchio © dV Giochi. Progetto amatoriale, non ufficiale. <button class="link" id="legal">Avviso e privacy</button></p>
 </main>
 <main id="lobby" hidden>
   <div class="panel"><h2>Stanza</h2><div class="code" id="code"></div><p id="lmsg"></p><div id="llink" hidden></div><ul id="who"></ul><p id="lexp"></p>
@@ -31,13 +33,15 @@
     <button id="blog" aria-label="Cronaca"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
     <button id="bhelp" aria-label="Regole"><svg viewBox="0 0 24 24"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.500 1-1.500 2.300M12 18.500v.1"/></svg></button>
     <button id="bsnd" aria-label="Opzioni"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM15.500 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/></svg></button>
-    <button id="bquit" aria-label="Esci"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+    <button id="bquit">ESCI</button>
+    <button id="bmenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></svg></button></div></div>
+  <div id="gira" hidden><svg viewBox="0 0 120 120"><rect x="38" y="16" width="44" height="88" rx="8"/><path d="M54 95h12"/></svg><h2>Gira il telefono</h2><p>In orizzontale vedi tutto il tavolo.</p><button class="link" id="vert">Continua in verticale</button></div>
   <svg id="arrow" hidden><path/><path class="hd"/></svg>
 </main>
-<canvas id="fx" aria-hidden="true"></canvas><div id="iris" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas><div id="iris" aria-hidden="true"></div><div id="ante" aria-hidden="true"><i></i><i></i></div>
 <div id="shout" aria-live="polite"></div>
 <div id="bubbles" aria-live="polite"></div>
-<div id="chat" hidden><div id="chatp"><div id="emos"></div><form id="chatf"><input id="chatin" maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi al tavolo"><button class="btn blue">Invia</button></form></div><button id="bchat" aria-label="Chat ed emote"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5"/></svg><span>Chat</span></button></div>
+<div id="chat" hidden><div id="chatp"><div id="emos"></div><form id="chatf"><input id="chatin" maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi al tavolo"><button class="btn blue">Invia</button></form><small id="chatnm">La chat non è moderata</small></div><button id="bchat" aria-label="Chat ed emote"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5"/></svg><span>Chat</span></button></div>
 <div id="modal"></div>
 <div id="poster" aria-live="assertive"></div>
 <script src="ritagli.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="fx.js"></script><script src="net.js"></script><script src="ui.js"></script><script src="armi.js" defer></script><script src="oggetti.js" defer></script><script src="saloon.js" defer></script><script src="cavallo.js" defer></script><script src="pistola.js" defer></script>
@@ -46,7 +50,7 @@
 (() => { const h = document.getElementById('home'), via = () => h.classList.remove('intro');
   if (window.BangData && window.Snd && window.Fx && window.Net && document.querySelector('#home button')) return void setTimeout(via, 7000);
   via(); const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#1a0b04;color:#fff3cf;font:20px/1.5 system-ui,sans-serif';
-  d.innerHTML = '<b style="font-size:28px">Mancano dei file del gioco</b><span>Estrai tutto lo zip completo in una cartella e apri BangArena.exe da lì.</span>'; document.body.append(d); })();
+  d.innerHTML = '<b style="font-size:28px">Mancano dei file del gioco</b><span>Controlla internet e riapri il gioco. Se non basta, reinstallalo.</span>'; document.body.append(d); })();
 </script>
 </body>
 </html>

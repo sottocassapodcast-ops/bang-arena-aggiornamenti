@@ -13,15 +13,17 @@ const NAMES = 'arma barile birra carta cavallo colpito diligenza duello emporio 
 const load = n => buf[n] = buf[n] || fetch(`audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => buf[n] = b).catch(() => { buf[n] = null; });
 function play(n, v = 1) {
   if (!ready || !vol.s) return; const b = buf[n];
-  if (b && b.getChannelData) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(gs); s.start(); }
+  if (b && b.getChannelData) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(gs); s.start(); return s; }
   else if (!web || b === null) { const a = new Audio(`audio/${n}.mp3`); a.volume = Math.min(1, vol.s * v); a.play().catch(() => {}); }
   else load(n).then(() => buf[n] && play(n, v));
 }
 const card = c => play(MAP[c] || (Grilletto.CARDS[c] ? Grilletto.CARDS[c].w ? 'arma' : Grilletto.CARDS[c].b === 'w' ? 'treno' : 'carta' : 'carta'));
 // fine partita: la musica si abbassa e lascia il posto alla fanfara o alla pernacchia
+let last = null; // chi muore e perde subito dopo sente la pernacchia una volta sola
 function finale(win) {
-  const n = win ? 'vinci' : 'perdi', old = win ? 'vittoria' : 'sconfitta'; if (!ready || !ac || !web) return play(old); const low = on => { if (gm) gm.gain.setTargetAtTime(vol.m * (on ? .08 : 1), ac.currentTime, on ? .08 : .6); };
-  Promise.resolve(load(n)).then(() => { const b = buf[n]; if (!b || !b.getChannelData) return play(old); low(true); play(n); setTimeout(low, b.duration * 1000 + 150, false); });
+  const n = win ? 'vinci' : 'perdi', old = win ? 'vittoria' : 'sconfitta', now = Date.now(); if (last && last.n === n && now - last.t < 5000) return; if (last && last.s) try { last.s.stop(); } catch {} const me = last = {n, t:now};
+  if (!ready || !ac || !web) return play(old); const low = on => { if (gm) gm.gain.setTargetAtTime(vol.m * (on ? .08 : 1), ac.currentTime, on ? .08 : .6); };
+  Promise.resolve(load(n)).then(() => { if (last !== me) return; const b = buf[n]; if (!b || !b.getChannelData) return play(old); low(true); me.s = play(n); setTimeout(() => last === me && low(false), b.duration * 1000 + 150); });
 }
 const setVol = () => { if (gm) gm.gain.value = vol.m; else if (el) el.volume = vol.m; if (gs) gs.gain.value = vol.s; };
 function next() { if (!list.length) list = mode === 'menu' ? ['menu'] : ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); el.src = `audio/${list.pop()}.mp3`; if (vol.m) el.play().catch(() => {}); }

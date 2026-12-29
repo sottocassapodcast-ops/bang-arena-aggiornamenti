@@ -3,7 +3,7 @@
 'use strict';
 const cv = document.getElementById('fx'), g = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)'), R = (a, b) => a + Math.random() * (b - a), MAX = 420;
 let P = [], raf = 0, last = 0, W = 0, H = 0, dpr = 1; const soft = {};
-const C = {dust:'255,238,205', dark:'112,70,32', smoke:'235,228,215', black:'52,42,36', fire:'255,140,30', hot:'255,226,120', foam:'255,246,214', gold:'255,205,50', blood:'190,30,20', ghost:'160,225,255', green:'150,255,110', steam:'250,250,250'};
+const C = {dust:'255,238,205', dark:'112,70,32', smoke:'235,228,215', black:'52,42,36', fire:'255,140,30', hot:'255,226,120', foam:'255,246,214', gold:'255,205,50', legno:'178,116,62', blood:'190,30,20', ghost:'160,225,255', green:'150,255,110', steam:'250,250,250'};
 function sprite(c) { if (soft[c]) return soft[c]; const s = document.createElement('canvas'); s.width = s.height = 64; const x = s.getContext('2d'), d = x.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, `rgba(${C[c]},.95)`); d.addColorStop(.45, `rgba(${C[c]},.45)`); d.addColorStop(1, `rgba(${C[c]},0)`); x.fillStyle = d; x.fillRect(0, 0, 64, 64); return soft[c] = s; }
 function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
 // tipo: s sbuffo morbido, c scheggia, k scintilla
@@ -45,6 +45,10 @@ const A = {
   wind(d = 1, s = 1) { const X = d > 0 ? -60 : W + 60, k = Math.min(1, W / 1100); for (let i = 0; i < 15 * s; i++) add('v', X - d * R(0, 260), R(H * .06, H * .9), d * R(13, 22) * (.5 + k * .5), R(-.25, .25), R(110, 290) * (.5 + k * .5), R(1500, 2300), 'foam', {d:1, a:R(.55, 1), wait:R(0, 2100)});
     for (let i = 0; i < 26 * s; i++) add('s', X - d * R(0, 200), R(H * .24, H * .84), d * R(6, 12), R(-.35, .3), R(14, 40), R(2200, 3400), i % 4 ? 'dust' : 'dark', {d:.999, a:R(.24, .46), gr:1.1, wait:R(0, 2200)}); for (let i = 0; i < 24 * s; i++) add('k', X, R(H * .2, H * .9), d * R(10, 19), R(-.5, .5), 1.2, R(1300, 2100), 'dust', {d:1, a:.5, wait:R(0, 2300)});
     for (let i = 0; i < 13 * s; i++) add('f', X, R(H * .1, H * .8), d * R(4.5, 9.5), R(-.8, .8), R(3.5, 7), R(2800, 4200), i % 3 ? 'dark' : 'gold', {d:1, a:.9, wait:R(0, 2200)}); },
+  spark(x, y, s = 1) { ring(7 * s | 0, a => add('k', x, y, Math.cos(a) * R(2, 6) * s, Math.sin(a) * R(2, 6) * s, 1.6, R(160, 320), 'hot', {a:1, d:.9})); for (let i = 0; i < 4; i++) add('s', x, y, R(-1, 1), R(-1.2, 0), R(4, 8), R(260, 460), 'dust', {a:.5}); },
+  legno(x, y) { add('s', x, y, 0, 0, 15, 120, 'hot', {a:1}); for (let i = 0; i < 7; i++) add('c', x, y, R(-6, 6), R(-7, -1), R(1.6, 4), R(420, 760), i % 3 ? 'legno' : 'dark', {g:.34, d:.985, a:1}); for (let i = 0; i < 3; i++) add('k', x, y, R(-9, 9), R(-9, 4), 1.8, R(120, 240), 'hot', {a:1}); add('s', x, y, R(-.6, .6), R(-1.4, -.4), 9, 620, 'smoke', {a:.5, gr:2}); },
+  schianto(x, y, w, h, s = 1) { for (let i = 0; i < 46 * s; i++) add('c', x + R(0, w), y + R(0, h), R(-7, 7), R(-8, 0), R(3, 9), R(620, 1100), i % 4 ? 'legno' : 'dark', {g:.42, d:.985, a:1}); for (let i = 0; i < 12 * s; i++) add('s', x + R(0, w), y + R(0, h), R(-2, 2), R(-1.6, 0), R(16, 30), R(600, 1100), 'dust', {a:.7}); },
+  brilla(x, y, w, h, n = 16) { for (let i = 0; i < n; i++) { const l = R(0, 2 * (w + h)), X = l < w ? l : l < w + h ? w : l < 2 * w + h ? l - w - h : 0, Y = l < w ? 0 : l < w + h ? l - w : l < 2 * w + h ? h : l - 2 * w - h; add('s', x + X, y + Y, R(-.5, .5), R(-1.7, -.4), R(2, 5), R(420, 900), i % 3 ? 'gold' : 'hot', {d:.98, gr:.1, a:1, wait:n > 4 ? i * 9 : 0}); } },
   puff(x, y, s = 1) { for (let i = 0; i < 4 + 7 * s; i++) add('s', x + R(-10, 10), y, R(-2.2, 2.2) * s, R(-.9, -.1), R(6, 13) * (.6 + s * .6), R(450, 900), i % 3 ? 'dust' : 'dark', {a:.6}); for (let i = 0; i < 4 * s; i++) add('f', x, y, R(-2, 2), R(-2.6, -.8), R(2, 3.6), R(600, 1000), 'dark', {g:.09, d:.985, a:.9}); }
 };
 window.Fx = new Proxy({}, {get:(_, k) => (...a) => { if (!calm.matches && !document.hidden && A[k]) A[k](...a); }});
@@ -53,6 +57,6 @@ addEventListener('resize', size); size();
 setInterval(() => { if (!document.getElementById('home').hidden) Fx.ember(); }, 260);
 // il vento: raffiche a intervalli e versi diversi, che piegano il tavolo, si sentono e spesso portano il rotolacampo
 let side = Math.random() < .5 ? 1 : -1;
-function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || calm.matches || document.hidden) return; side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
+function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || calm.matches || document.hidden) return; if (G.classList.contains('ph')) return; /* sul telefono niente vento: il tavolo e' piccolo e resta libero */ side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
 window.Vento = gust; (function next() { setTimeout(() => { gust(); next(); }, R(8000, 17000)); })();
 })();
