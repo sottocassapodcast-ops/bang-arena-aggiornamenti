@@ -1,0 +1,33 @@
+// Suoni veri e musica. Partono dopo il primo tocco, come chiedono i browser.
+(function () {
+'use strict';
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : +v; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const vol = {m:get('volm', .45), s:get('vols', .9)}, buf = {}, web = location.protocol.startsWith('http');
+let ac, gm, gs, el, list = [], mode = null, ready = false;
+// quale file suona per ogni carta o effetto
+const MAP = {spara:'spara', sventagliata:'mitraglia', mitraglia:'mitraglia', howitzer:'cannone', duello:'duello', agguato:'frecce', freccia:'frecce', squaw:'frecce', bottega:'emporio', giro:'saloon', dinamite:'miccia', bomba:'miccia', gattabuia:'prigione', c_prisoner:'prigione', cavallo:'cavallo', bandidos:'cavallo', pony:'cavallo', conestoga:'diligenza',
+  carovana:'diligenza', carovana2:'diligenza', cassaforte:'monete', poker:'monete', taglia:'monete', sacco:'monete', forziere:'monete', barile:'barile', scippo:'panico', sgambetto:'frusta', frusta:'frusta', cancan:'piano', ragtime:'piano', pugno:'pugno', rissa:'pugno', springfield:'fucile', caccia:'fucile', bigfifty:'arma', tomahawk:'coltello', pugnale:'coltello', tornado:'tornado',
+  fantasma:'fantasma', c_ghost:'fantasma', serpente:'serpente', placca:'metallo', campanile:'evento', prossima:'treno', vapore:'treno', serbatoio:'treno', colpo:'spara', knife:'spara', flintlock:'spara', derringer:'spara', pepperbox:'spara', rapina:'spara', mira:'fucile', ricarica:'arma', binocolo:'arma', binodc:'arma'};
+for (const k of ['birra', 'whisky', 'tequila', 'cicchetto', 'fusto', 'borraccia', 'ultimogiro', 'birragold']) MAP[k] = 'birra';
+const NAMES = 'arma barile birra carta cavallo colpito diligenza duello emporio esplosione frecce frusta miccia mitraglia monete morte panico prigione saloon schivata sconfitta spara turno vittoria treno pugno fantasma serpente cannone fucile coltello tornado evento pepita piano metallo'.split(' ');
+const load = n => buf[n] = buf[n] || fetch(`audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => buf[n] = b).catch(() => { buf[n] = null; });
+function play(n, v = 1) {
+  if (!ready || !vol.s) return; const b = buf[n];
+  if (b && b.getChannelData) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(gs); s.start(); }
+  else if (!web || b === null) { const a = new Audio(`audio/${n}.mp3`); a.volume = Math.min(1, vol.s * v); a.play().catch(() => {}); }
+  else load(n).then(() => buf[n] && play(n, v));
+}
+const card = c => play(MAP[c] || (Grilletto.CARDS[c] ? Grilletto.CARDS[c].w ? 'arma' : Grilletto.CARDS[c].b === 'w' ? 'treno' : 'carta' : 'carta'));
+const setVol = () => { if (gm) gm.gain.value = vol.m; else if (el) el.volume = vol.m; if (gs) gs.gain.value = vol.s; };
+function next() { if (!list.length) list = mode === 'menu' ? ['menu'] : ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); el.src = `audio/${list.pop()}.mp3`; if (vol.m) el.play().catch(() => {}); }
+function music(m) { if (mode === m) return; mode = m; list = []; if (ready) next(); }
+function wake() {
+  if (ready) { if (ac && ac.state === 'suspended') ac.resume(); if (vol.m && el.paused && el.src) el.play().catch(() => {}); return; }
+  ready = true; el = new Audio(); el.onended = next;
+  try { ac = new AudioContext(); gs = ac.createGain(); gs.connect(ac.destination); if (web) { gm = ac.createGain(); gm.connect(ac.destination); ac.createMediaElementSource(el).connect(gm); NAMES.forEach((n, i) => setTimeout(load, i * 40, n)); } } catch {}
+  setVol(); next();
+}
+addEventListener('pointerdown', wake); addEventListener('pointerup', wake); addEventListener('keydown', wake);
+addEventListener('visibilitychange', () => { if (!ready) return; if (document.hidden) el.pause(); else if (vol.m) el.play().catch(() => {}); });
+window.Snd = {play, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
+})();

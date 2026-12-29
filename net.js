@@ -1,0 +1,79 @@
+// Collegamento fra i giocatori. La partita gira sempre sul PC di chi crea la stanza.
+// claude: messaggi cifrati attraverso il cloud di Claude; exe: programma sul PC di chi ospita; peer: sito normale.
+(function () {
+'use strict';
+const E = window.BANG_EXE, mode = E ? 'exe' : window.TESTROOM || window.claude || /claude/.test(location.hostname) ? 'claude' : 'peer';
+const emitter = o => { const L = {}; o.on = (k, f) => { (L[k] = L[k] || []).push(f); return o; }; o.fire = (k, ...a) => (L[k] || []).slice().forEach(f => f(...a)); return o; };
+const err = type => Object.assign(Error(type), {type}), wait = ms => new Promise(r => setTimeout(r, ms));
+
+// --- cloud di Claude. Tutti nella stanza ricevono tutto, quindi ogni messaggio è cifrato per il solo destinatario.
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const S = crypto.subtle, EC = {name:'ECDH', namedCurve:'P-256'}, pipe = async (u, t) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(t)).arrayBuffer());
+const pair = async () => { const k = await S.generateKey(EC, false, ['deriveKey']); return {priv:k.privateKey, pub:b64(new Uint8Array(await S.exportKey('raw', k.publicKey)))}; };
+const shared = async (me, pub) => S.deriveKey({name:'ECDH', public:await S.importKey('raw', un64(pub), EC, false, [])}, me.priv, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+async function seal(k, o, tag) { const iv = crypto.getRandomValues(new Uint8Array(12)), z = await pipe(new TextEncoder().encode(JSON.stringify(o)), new CompressionStream('deflate-raw')), c = new Uint8Array(await S.encrypt({name:'AES-GCM', iv, additionalData:new TextEncoder().encode(tag)}, k, z)), u = new Uint8Array(12 + c.length); u.set(iv); u.set(c, 12); return b64(u); }
+async function open(k, s, tag) { const u = un64(s), z = new Uint8Array(await S.decrypt({name:'AES-GCM', iv:u.subarray(0, 12), additionalData:new TextEncoder().encode(tag)}, k, u.subarray(12))); return JSON.parse(new TextDecoder().decode(await pipe(z, new DecompressionStream('deflate-raw')))); }
+let roomP; const getRoom = () => roomP = roomP || (window.TESTROOM ? Promise.resolve(window.TESTROOM) : Promise.race([window.claude && claude.use ? claude.use('room') : null, wait(20000)])).then(r => { if (!r) { roomP = null; throw err('noroom'); } return r; });
+const named = async code => { const R = await getRoom(); for (let i = 0; i < 40 && !R.connected(); i++) await wait(250); if (!R.connected()) throw err('noroom'); return R.join('bang-' + code.toLowerCase()); };
+
+async function claudeHost(code) {
+  const r = await named(code), me = await pair(), conns = new Map(), room = emitter({code}), q = []; let stop = false;
+  try { await r.emit('g', {hi:1}); } catch (e) { r.leave(); throw err(e.code === 'not_permitted' ? 'perm' : 'net'); }
+  const beat = () => r.presence({h:1, k:me.pub}).catch(() => {}); beat();
+  // una coda sola per tutti: massimo 30 messaggi al secondo
+  const pump = setInterval(() => { const m = q.shift(); if (m && !m.c.dead) r.emit('g', m.d).catch(() => {}); }, 33);
+  const post = (c, m) => { m.t = Date.now(); for (let p = 0; p < m.s.length; p++) q.push({c, d:{to:c.peer, e:c.e, i:m.i, p, n:m.s.length, d:m.s[p]}}); };
+  const drain = async c => { if (c.busy) return; c.busy = true; try { while (!c.dead && c.out.length && c.fly.length < 3) { if (c.out.length > 4) c.out = c.out.slice(-3); const o = c.out.shift(), i = ++c.seq, z = await seal(c.key, o, c.e + ':' + i), m = {i, s:z.match(/.{1,3000}/g)}; c.fly.push(m); post(c, m); } } finally { c.busy = false; } };
+  const again = setInterval(() => { for (const c of conns.values()) { if (c.gone && Date.now() - c.gone > 4000) kill(c); else if (!c.gone && c.fly[0] && Date.now() - c.fly[0].t > 1300 && q.length < 40) post(c, c.fly[0]); } }, 300);
+  const kill = c => { if (c.dead) return; c.dead = true; c.open = false; conns.delete(c.peer); c.fire('close'); };
+  async function see(p) {
+    const s = p.presence; if (p.sameTab || !s || s.h || typeof s.k !== 'string' || typeof s.s !== 'string') return;
+    let c = conns.get(p.peer); if (c && (c.s !== s.s || c.k !== s.k)) { kill(c); c = null; }
+    if (!c) { if (conns.size > 11) return; c = emitter({peer:p.peer, s:s.s, k:s.k, e:Math.random().toString(36).slice(2, 10), seq:0, got:0, fly:[], out:[], open:true, send(o) { if (this.dead) return; this.out.push(o); if (this.key) drain(this); }, close() { kill(this); }}); conns.set(p.peer, c); room.fire('connection', c); try { c.key = await shared(me, s.k); } catch { return kill(c); } drain(c); }
+    c.gone = 0; c.last = s; if (!c.key) return;
+    if (s.e === c.e && s.a) { c.fly = c.fly.filter(m => m.i > s.a); drain(c); }
+    if (Array.isArray(s.m)) c.read = (c.read || Promise.resolve()).then(async () => { for (const m of s.m.slice(0, 4)) if (m && m.i > c.got && typeof m.d === 'string') { let o; try { o = await open(c.key, m.d, c.s + ':' + m.i); } catch { continue; } if (c.dead || m.i <= c.got) continue; c.got = m.i; c.fire('data', o); } });
+  }
+  const offs = [r.onPeers(ch => { if (stop) return; ch.left.forEach(p => { const c = conns.get(p.peer); if (c) c.gone = Date.now(); }); ch.peers.forEach(p => see(p)); }, () => room.stop())];
+  // la chiave di un nuovo arrivato si calcola in un attimo: dopo si rilegge quello che aveva già scritto
+  const late = setInterval(() => r.peers().forEach(p => { const c = conns.get(p.peer); if (c && c.key && !c.dead) see(p); }), 700);
+  room.stop = () => { if (stop) return; stop = true; [pump, again, late].forEach(clearInterval); offs.forEach(f => f()); [...conns.values()].forEach(kill); r.leave().catch(() => {}); };
+  return room;
+}
+async function claudeJoin(code) {
+  const r = await named(code), me = await pair(); let cur = null;
+  const link = {stop() { cur && cur.close(); r.leave().catch(() => {}); }, connect() {
+    const c = emitter({open:false}), s = Math.random().toString(36).slice(2, 10); let host = null, key, e, last = 0, seq = 0, box = [], hold = {}, gone = 0, dead = false, chain = Promise.resolve(); cur = c;
+    const tell = () => r.presence({k:me.pub, s, m:box, e:e || null, a:last}).catch(() => {});
+    c.close = type => { if (dead) return; dead = true; c.open = false; offs.forEach(f => f()); clearInterval(T); if (type === 'none') c.fire('error', err('none')); else c.fire('close'); };
+    c.send = o => { const i = ++seq; chain = chain.then(async () => { if (dead) return; const d = await seal(key, o, s + ':' + i); box.push({i, d}); if (box.length > 3) box.splice(1, 1); tell(); }); };
+    const find = () => { if (dead) return; const h = r.peers().find(p => p.presence && p.presence.h === 1 && typeof p.presence.k === 'string' && (!host || p.peer === host)); if (h) { gone = 0; if (!host) { host = h.peer; shared(me, h.presence.k).then(k => { key = k; c.open = true; c.fire('open'); }, () => c.close()); } } else if (host && !gone) gone = Date.now(); };
+    const offs = [r.onPeers(find, () => c.close()), r.on('g', m => { const d = m.data; if (dead || !key || m.peer !== host || !d || d.to !== mine() || typeof d.d !== 'string') return;
+      if (d.e !== e) { e = d.e; last = 0; hold = {}; } if (d.i <= last) return tell(); if (d.n > 20) return; const h = hold[d.i] = hold[d.i] || []; h[d.p] = d.d;
+      const ep = e; chain = chain.then(async () => { while (ep === e && hold[last + 1] && hold[last + 1].filter(Boolean).length === hold[last + 1].n0) { const i = last + 1; let o; try { o = await open(key, hold[i].join(''), e + ':' + i); } catch { delete hold[i]; return; } delete hold[i]; if (dead) return; last = i; tell(); c.fire('data', o); } }); h.n0 = d.n; }, () => c.close())];
+    const mine = () => { const p = r.peers().find(p => p.sameTab); return p && p.peer; }, t0 = Date.now();
+    const T = setInterval(() => { find(); if (!host && Date.now() - t0 > 7000) c.close('none'); else if (gone && Date.now() - gone > 5000) c.close(); }, 500);
+    return c; }};
+  return link;
+}
+
+// --- programma sul PC di chi ospita
+const ws = q => { const p = location.pathname.replace(/[^/]*$/, ''); return new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + p + 'ws?' + q); };
+function exeHost(code) { return new Promise((ok, no) => {
+  const w = ws('key=' + E.key + '&code=' + code), conns = new Map(), room = emitter({code, stop() { w.onclose = null; w.close(); conns.forEach(c => { c.open = false; }); }}); let up = false;
+  w.onmessage = m => { const d = JSON.parse(m.data); if (d.ready) { up = true; return ok(room); } if ('link' in d) { room.link = d; return room.fire('link', d); }
+    let c = conns.get(d.c); if (d.x) { if (c) { conns.delete(d.c); c.open = false; c.fire('close'); } return; }
+    if (d.o) { c = emitter({open:true, send(o) { if (this.open) w.send(JSON.stringify({c:d.c, m:o})); }, close() { w.send(JSON.stringify({c:d.c, x:1})); }}); conns.set(d.c, c); room.fire('connection', c); } else if (c) c.fire('data', d.m); };
+  w.onclose = () => { if (!up) no(err('net')); conns.forEach(c => { c.open = false; c.fire('close'); }); }; w.onerror = () => {}; }); }
+const exeJoin = async code => { let w; return {stop() { if (w) w.close(); }, connect() { const c = emitter({open:false, send(o) { if (c.open) w.send(JSON.stringify(o)); }, close() { w.close(); }}); w = ws('join=' + code); w.onopen = () => { c.open = true; c.fire('open'); }; w.onmessage = m => c.fire('data', JSON.parse(m.data)); w.onclose = e => { c.open = false; if (e.code === 4004) c.fire('error', err('none')); else c.fire('close'); }; return c; }}; };
+
+// --- sito normale
+const PRE = 'bangarena-it-', lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(err('net')); document.head.append(s); });
+const newPeer = async id => { await lib(); return new Promise((ok, no) => { const p = new Peer(id, window.PEER_OPTS || {}); p.once('open', () => ok(p)); p.once('error', e => { p.destroy(); no(e); }); setTimeout(() => no(err('net')), 15000); }); };
+async function peerHost(code) { const p = await newPeer(PRE + code), room = emitter({code, stop:() => p.destroy()}); p.on('disconnected', () => { if (!p.destroyed) p.reconnect(); }); p.on('connection', c => room.fire('connection', c)); return room; }
+async function peerJoin(code) { const p = await newPeer(); return {stop:() => p.destroy(), connect() { if (p.disconnected && !p.destroyed) p.reconnect(); const c = emitter({open:false, send:o => k && k.send(o), close:() => k && k.close()}), k = p.connect(PRE + code, {reliable:true}); let done = 0; const end = (t, x) => { if (done++) return; c.open = false; clearTimeout(T); c.fire(t, x); }, T = setTimeout(() => { if (k && k.open) return; k && k.close(); end('close'); }, 9000);
+  if (!k) { setTimeout(() => end('close')); return c; } k.on('open', () => { clearTimeout(T); c.open = true; c.fire('open'); }); k.on('data', m => c.fire('data', m)); k.on('close', () => end('close')); k.on('error', () => end('close')); p.once('error', e => { if (e.type === 'peer-unavailable') end('error', err('none')); }); return c; }}; }
+
+window.Net = {mode, guest:!!E && !E.key, host:{claude:claudeHost, exe:exeHost, peer:peerHost}[mode], join:{claude:claudeJoin, exe:exeJoin, peer:peerJoin}[mode],
+  desk:mode === 'claude' && window.claude && claude.use ? claude.use('desktop').catch(() => null) : Promise.resolve(null)};
+})();

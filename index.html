@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>BANG! arena</title>
+<meta name="claude:search" content="Gioco di carte western a ruoli segreti per 3-8 giocatori, in italiano: Sceriffo, Vice, Fuorilegge e Rinnegato si sparano a colpi di carte. Contro i bot o online con un codice stanza, con le espansioni Dodge City, Mezzogiorno di Fuoco, Gold Rush, Legends e altre a scelta. Party game, card game, hidden roles.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="img/a_sceriffo.webp">
+<link rel="preload" href="fonts/bangers.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<button id="splash"><span>Tocca per entrare</span></button>
+<main id="home">
+  <div class="sky"></div>
+  <div class="sun"></div><div class="dust"></div>
+  <div class="logo" id="logo"><h1 aria-label="BANG!"><img class="lt" src="img/logo1.webp" alt="" style="left:0.75%;top:2.94%;width:23.65%"><img class="lt" src="img/logo2.webp" alt="" style="left:20.95%;top:2.66%;width:22.75%"><img class="lt" src="img/logo3.webp" alt="" style="left:43.3%;top:2.39%;width:26.25%"><img class="lt" src="img/logo4.webp" alt="" style="left:67.05%;top:1.47%;width:21.65%"><img class="lt" src="img/logo5.webp" alt="" style="left:88.0%;top:2.11%;width:11.2%"></h1><b class="flash"></b></div>
+  <nav id="menu"></nav>
+  <p class="legal">BANG! è un gioco di Emiliano Sciarra. Illustrazioni e marchio © dV Giochi.</p>
+</main>
+<main id="lobby" hidden>
+  <div class="panel"><h2>Stanza</h2><div class="code" id="code"></div><p id="lmsg"></p><div id="llink" hidden></div><ul id="who"></ul><p id="lexp"></p>
+  <div class="row"><button class="btn go" id="start">Inizia la partita</button><button class="btn" id="leave">Esci</button></div></div>
+</main>
+<main id="game" hidden>
+  <div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <i id="weed" aria-hidden="true"><svg viewBox="0 0 60 60" fill="none" stroke="#7a4d1e" stroke-width="2"><circle cx="30" cy="30" r="25"/><path d="M8 20Q30 60 52 18M6 36Q32 -8 54 38M18 8Q-4 40 40 53M42 8Q66 38 20 54M12 14Q50 20 46 50M48 14Q8 24 15 48M30 5Q14 30 32 55M30 5Q48 30 28 55" stroke="#a06c30"/></svg></i>
+  <div id="seats"></div><div id="mid"><div id="fit"></div></div><div id="ask"></div><div id="me"></div>
+  <div id="side"><button id="end" class="btn go">Fine turno</button><div id="bar">
+    <button id="blog" aria-label="Cronaca"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+    <button id="bhelp" aria-label="Regole"><svg viewBox="0 0 24 24"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.500 1-1.500 2.300M12 18.500v.1"/></svg></button>
+    <button id="bsnd" aria-label="Opzioni"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM15.500 9q2.500 3 0 6M18.500 6.500q4.500 5.500 0 11"/></svg></button>
+    <button id="bquit" aria-label="Esci"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <svg id="arrow" hidden><path/><path class="hd"/></svg>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas><div id="iris" aria-hidden="true"></div>
+<div id="shout" aria-live="polite"></div>
+<div id="bubbles" aria-live="polite"></div>
+<div id="chat" hidden><div id="chatp"><div id="emos"></div><form id="chatf"><input id="chatin" maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi al tavolo"><button class="btn blue">Invia</button></form></div><button id="bchat" aria-label="Chat ed emote"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5"/></svg><span>Chat</span></button></div>
+<div id="modal"></div>
+<div id="poster" aria-live="assertive"></div>
+<script src="ritagli.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="fx.js"></script><script src="net.js"></script><script src="ui.js"></script>
+</body>
+</html>
