@@ -214,12 +214,12 @@ const shake = p => document.querySelector(`[data-p="${p}"]`)?.classList.add('sha
 // Solo BANG! e Gatling hanno l'arma 3D. BANG!: il revolver esce dal tiratore, punta e spara. Falso se il 3D non c'e': resta lo sparo semplice
 function pistol(ev) {
   if (!window.Gun || ev.to === undefined || ev.to === ev.p) return false; const b = mid(ev.to), m = Gun.fire(mid(ev.p), b); if (!m) return false; const T = Gun.HIT, d = Math.hypot(b[0] - m[0], b[1] - m[1]) || 1;
-  Snd.play('arma', .5); bullet(m, ev.to, T); Fx.shot(m.map((q, i) => q - (b[i] - m[i]) / d * 46), b, T); setTimeout(() => { Snd.play('spara'); shout('Bang!', '#b3150c'); }, T - 20); setTimeout(() => shake(ev.to), T + 170); return true;
+  Snd.play('arma', .5); bullet(m, ev.to, T); Fx.shot(m.map((q, i) => q - (b[i] - m[i]) / d * 46), b, T); setTimeout(() => { Snd.play('spara'); shout('Bang!', '#b3150c', 'low'); }, T - 20); setTimeout(() => shake(ev.to), T + 170); return true;
 }
 // Gatling: il Thompson 3D fa una raffica che passa su tutti
 function tommy(ev, v) {
   if (!window.Gun) return false; const l = v.ps.filter(p => p.alive && p.id !== ev.p), to = l.map(p => mid(p.id)), T = Gun.burst(mid(ev.p), to, (i, m) => { const b = to[i], d = Math.hypot(b[0] - m[0], b[1] - m[1]) || 1; bullet(m, l[i].id, 0); Fx.shot(m.map((q, j) => q - (b[j] - m[j]) / d * 46), b); setTimeout(() => shake(l[i].id), 170); });
-  if (T === false) return false; Snd.play('arma', .5); setTimeout(() => { Snd.card('mitraglia'); shout(ev.big, '#b3150c'); }, T - 20); return true;
+  if (T === false) return false; Snd.play('arma', .5); setTimeout(() => { Snd.card('mitraglia'); shout(ev.big, '#b3150c', 'low'); }, T - 20); return true;
 }
 let PT; function poster(html, ms, cls = '') { clearTimeout(PT); $('poster').innerHTML = `<div class="post ${cls}">${html}</div>`; if (ms) PT = setTimeout(() => { $('poster').innerHTML = ''; }, ms); }
 function show(v, ev) {

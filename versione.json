@@ -1,16 +1,16 @@
 {
- "v": 8,
+ "v": 9,
  "launcher": 1,
- "note": "Revolver sul BANG! e Thompson sulla Gatling, in 3D",
+ "note": "Armi 3D grandi al centro del tavolo",
  "files": {
   "index.html": "626beaba804e2401df949f700dffba91c79095f657e13e8fd9d8900cda05b1af",
-  "style.css": "7c0bafa19fb24c7c2fe472225a2ec0ea454d7035b27d91f46f40eb041474a3da",
-  "engine.js": "90c9e2b4c7fcec41a10e5f38b2564a129e95140b1fc64cc43d3605f5d23dc35c",
+  "style.css": "4ba146a9d49826e045f0ec4a942de6dc08a8450aa658ef84d12e74cbf6de7fc5",
+  "engine.js": "4b568ca3f0ed063662d923e4dbe4076be3f04be4131683ac13491171168be176",
   "audio.js": "11a4a671aeff9e05febd085db4e54c9ce09b97c4d32dad95536bfa2ab304b8e3",
   "fx.js": "473213ac9c0d355ec2a8d5d23ce3fd23132a2ad0d4f64fa98ae52a17bdfc3c43",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "c356c027c2ab636fe5632f727cca0a3a18f7539623bd6c095c4bf91414ef7b25",
-  "pistola.js": "d5933719c83930a4a5df8c8812b92b1880cfb65275905589597434fdf3f15f1e",
-  "armi.js": "7ad0fc579c2b25e5247880166c20c6d28e6f507b9e049273c0fe6af576d2f8d7"
+  "ui.js": "e50edb577d752c923db8178c36e3c87b13224726858a976600f59d7726d8f386",
+  "pistola.js": "4f23d7ea3893e7a0130140177b7eb8bce4929e56a4b1ad682c09ea06061bf01b",
+  "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa"
  }
 }

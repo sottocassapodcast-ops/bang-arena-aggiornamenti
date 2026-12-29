@@ -462,7 +462,7 @@ class Game {
       case 'carovana': case 'cassaforte': this.draw(p, k === 'carovana' ? 2 : 3); if (!rep) await this.nextWild(p); break;
       case 'scippo': case 'conestoga': case 'ragtime': case 'c_passenger': await this.strip(p, q, pick, true); break;
       case 'sgambetto': case 'cancan': await this.strip(p, q, pick, false); break;
-      case 'mitraglia': case 'howitzer': if (k === 'mitraglia') await this.pause(500); for (const x of await this.mass(p, n)) if (x.alive && !(c && k === 'mitraglia' && await this.shield(x, c, p))) await this.shoot(p, x); break;
+      case 'mitraglia': case 'howitzer': if (k === 'mitraglia') await this.pause(700); for (const x of await this.mass(p, n)) if (x.alive && !(c && k === 'mitraglia' && await this.shield(x, c, p))) await this.shoot(p, x); break;
       case 'agguato': for (const x of await this.mass(p, n)) if (x.alive && !this.on(x, 'c_prisoner') && !(c && await this.shield(x, c, p)) && !await this.giveShot(x, 'Indiani! Scarta un Bang!', p.id)) await this.hurt(x, 1, p, {card:c}); break;
       case 'duello': { let x = q, y = p; while (await this.giveShot(x, `Duello con ${y.name}: rispondi con un Bang!`, y.id)) [x, y] = [y, x];
         this.say(`${x.name} perde il duello.`); if (x.id === this.turn) this.did.add('ballata'); await this.hurt(x, 1, x === p ? null : p, {card:c}); break; }
