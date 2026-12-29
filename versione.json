@@ -1,14 +1,14 @@
 {
- "v": 2,
+ "v": 3,
  "launcher": 1,
- "note": "Inizio nuovo: schermo nero, spari e subito il menu",
+ "note": "Font nuovo e pulsante Metti sul desktop",
  "files": {
-  "index.html": "4eeaed124dd144161ec9907dc9e939deeae6ac361a3f8ca7b75aca96ffecbc9c",
-  "style.css": "46d186a32e0aa56e8866b729e73a7185dbdf5a39dc0a1b6654a535b8bc4553bf",
+  "index.html": "da73147ed8019d31b3399223625d66b46f7f53f6a59657cefb19b581a1018832",
+  "style.css": "7c0bafa19fb24c7c2fe472225a2ec0ea454d7035b27d91f46f40eb041474a3da",
   "engine.js": "006883fa0a7b4df3f9da8e5f19daa97f54001f06041edf6a1b0ea7ae6e1cedd6",
   "audio.js": "11a4a671aeff9e05febd085db4e54c9ce09b97c4d32dad95536bfa2ab304b8e3",
   "fx.js": "473213ac9c0d355ec2a8d5d23ce3fd23132a2ad0d4f64fa98ae52a17bdfc3c43",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "610d17c7d5b71eeafd5c0cd8d19d1ca3897e22efede94fb1823040ff5367803e"
+  "ui.js": "37ec68de6e5c3b72a45b638788a5df8e7704d11e6d37fe45f626003d3f9919f5"
  }
 }

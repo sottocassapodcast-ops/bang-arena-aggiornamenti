@@ -352,10 +352,16 @@ function setup(online) {
   ${X.length > 5 ? '<p>Con tante espansioni insieme il tavolo si riempie: consiglio 2 o 3 alla volta.</p>' : ''}<p id="msg" role="status"></p><div class="row"><button class="btn go" data-go>${online ? 'Apri la stanza' : 'Inizia la partita'}</button><button class="btn" data-m="${online ? 'multi' : 'modes'}">Indietro</button></div></div>`;
 }
 const invite = Net.mode === 'exe' && /^#[A-Za-z]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : ''; let page = '';
+// "Metti sul desktop": nel programma crea il collegamento BANG!, dentro Claude installa il gioco come app
+async function deskBtn() {
+  const E = window.BANG_EXE, show = (t, f) => { const b = $('desk'); if (!b) return; b.hidden = false; b.disabled = false; b.textContent = t; b.onclick = () => { Snd.play('arma', .5); f(b); }; };
+  if (E) { if (E.desk) show('Metti sul desktop', async b => { b.disabled = true; const r = await fetch('desktop', {method:'POST', headers:{'x-key':E.key}}).catch(() => null); if (r && r.ok) { b.textContent = 'Fatto, guarda il desktop'; } else b.disabled = false, b.textContent = 'Non riuscito, riprova'; }); return; }
+  const d = await Net.desk; if (!d || !d.install) return; const st = await d.install.state().catch(() => ''); if (st === 'available') show('Metti sul desktop', () => d.install.request().then(x => { if (x === 'installed' && $('desk')) $('desk').hidden = true; }, () => {}));
+}
 async function installer() { const d = await Net.desk, b = $('inst'); if (!d || !d.install || !b) return; const st = await d.install.state().catch(() => ''); if (!$('inst') || !(st === 'available' || st === 'installed' && d.install.open)) return; const B = $('inst'); B.hidden = false; B.textContent = st === 'available' ? 'Installa sul PC' : 'Apri il programma'; B.onclick = () => d.install[st === 'available' ? 'request' : 'open']().then(installer, () => {}); }
 function menu(p, m) {
   const M = $('menu'), back = '<button class="btn" data-m="modes">Indietro</button>', B = (id, t, c = '') => `<button class="btn mn ${c}" data-m="${id}">${t}</button>`; const top = M.querySelector('.setup')?.scrollTop || 0, same = page === p; page = p; $('home').className = p + ($('home').classList.contains('intro') ? ' intro' : ''); 
-  M.innerHTML = {title:B('modes', 'Gioca', 'go') + B('bye', 'Esci'), modes:B('solo', 'Giocatore singolo', 'go') + B('multi', 'Multigiocatore') + B('opt', 'Opzioni') + B('rules', 'Regole e carte') + B('bye', 'Esci'),
+  M.innerHTML = {title:B('modes', 'Gioca', 'go') + B('bye', 'Esci'), modes:B('solo', 'Giocatore singolo', 'go') + B('multi', 'Multigiocatore') + B('opt', 'Opzioni') + B('rules', 'Regole e carte') + '<button class="btn mn" id="desk" hidden></button>' + B('bye', 'Esci'),
     solo:setup(0), host:setup(1), err:`<div class="panel"><p>${esc(m || '')}</p>${back}</div>`, opt:`<div class="panel"><h2>Opzioni</h2>${options()}${back}</div>`,
     multi:`<div class="panel"><h2>Multigiocatore</h2>${Net.guest ? '' : '<button class="btn go" data-m="host">Crea una stanza</button>'}<label class="lab">Il tuo nome<input id="name" maxlength="14" placeholder="Pistolero" value="${esc(opt.name)}"></label><div class="row"><label class="lab">Codice della stanza<input id="codein" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE" value="${esc(invite)}"></label><button class="btn blue" id="join">Entra</button></div><p id="msg" role="status"></p>${Net.mode === 'claude' ? '<p>La partita gira sul computer di chi crea la stanza e passa cifrata dal cloud di Claude. Gli amici devono avere un account Claude ed essere invitati per nome su questo gioco.</p><button class="btn" id="inst" hidden></button>' : ''}${back}</div>`,
     bye:'<div class="panel"><h2>Alla prossima, pistolero!</h2><p>Puoi chiudere questa scheda.</p><button class="btn go" data-m="title">Torna al gioco</button></div>'}[p];
@@ -363,7 +369,7 @@ function menu(p, m) {
   tap(M, '[data-m]', e => { Snd.play('arma', .5); const k = e.dataset.m; if (k === 'rules') return modal(RULES(), 1); if (k === 'bye') try { window.close(); } catch {} menu(k); });
   tap(M, '[data-n]', e => { opt.n = +e.dataset.n; save(); menu(p); }); tap(M, '[data-e]', e => { const k = e.dataset.e; opt.exp = opt.exp.includes(k) ? opt.exp.filter(x => x !== k) : [...opt.exp, k]; save(); Snd.play('carta'); menu(p); });
   tap(M, '[data-all]', () => { opt.exp = opt.exp.length ? [] : Object.keys(EXP); save(); menu(p); }); tap(M, '[data-go]', () => p === 'host' ? host() : solo());
-  if ($('name')) $('name').oninput = e => { opt.name = e.target.value.trim().slice(0, 14); save(); }; if ($('join')) { $('join').onclick = join; $('codein').onkeydown = e => { if (e.key === 'Enter') join(); }; } if ($('vm')) bindOpt(); if ($('inst')) installer();
+  if ($('name')) $('name').oninput = e => { opt.name = e.target.value.trim().slice(0, 14); save(); }; if ($('join')) { $('join').onclick = join; $('codein').onkeydown = e => { if (e.key === 'Enter') join(); }; } if ($('vm')) bindOpt(); if ($('inst')) installer(); if ($('desk')) deskBtn();
 }
 
 // inclinazione delle carte e parallasse del titolo, solo col mouse
@@ -384,7 +390,7 @@ async function playIntro() {
 }
 if (window.TEST && !TEST.intro) endIntro(); else playIntro();
 $('home').addEventListener('pointerdown', () => { if ($('home').classList.contains('intro')) endIntro(); });
-if (Net.mode === 'claude') Net.desk.then(d => { if (!d || !d.app) return; const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 256; x.fillStyle = '#8a1f10'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#ffc53d'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 46 : 104; x.lineTo(128 + Math.cos(a) * q, 134 + Math.sin(a) * q); } x.fill(); x.fillStyle = '#8a1f10'; x.beginPath(); x.arc(128, 134, 22, 0, 7); x.fill(); d.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {}); });
+if (Net.mode === 'claude') Net.desk.then(d => { if (!d || !d.app) return; const c = document.createElement('canvas'), i = new Image(); c.width = c.height = 256; i.onload = () => { c.getContext('2d').drawImage(i, 0, 0, 256, 256); d.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {}); }; i.src = 'img/icona.webp'; });
 $('logo').onclick = () => { if (page === 'title') return playIntro(); Snd.play('spara'); $('logo').classList.remove('bang'); void $('logo').offsetWidth; $('logo').classList.add('bang'); };
 $('end').onclick = () => { const r = req(); if (r && r.type === 'play' && !r.must) send({end:1}); };
 $('bhelp').onclick = () => modal(RULES(), 1); $('bsnd').onclick = () => { modal(`<h2>Opzioni</h2>${options()}`, 1); bindOpt(); };
