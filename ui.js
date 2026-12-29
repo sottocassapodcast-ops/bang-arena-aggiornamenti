@@ -202,7 +202,7 @@ function fly(html, a, b, delay) { const d = document.createElement('div'); d.cla
   const top = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 46]; d.animate([{transform:at(a, .55, -24), easing:'cubic-bezier(.3,.1,.5,1)'}, {transform:at(top, 1.3, -6), offset:.52, easing:'cubic-bezier(.5,0,.8,.6)'}, {transform:at(b, .84, 7)}], {duration:430, delay:delay || 0, fill:'both'}).onfinish = () => d.remove(); }
 function shout(t, o, cls = '') { const d = document.createElement('div'); let n = 0; d.className = 'big ' + cls; d.style.setProperty('--o', o || '#5a2c0c'); d.setAttribute('aria-label', t); d.innerHTML = t.split(' ').map(w => `<span class="w">${[...w].map(c => `<span style="animation-delay:${n++ * 28}ms">${esc(c)}</span>`).join('')}</span>`).join(' '); $('shout').replaceChildren(d); setTimeout(() => d.remove(), 1250); }
 function pop(p, t, c) { const [x, y] = mid(p), d = document.createElement('div'); d.className = 'pop'; d.textContent = t; d.style.cssText = `left:${x}px;top:${y - 20}px;color:${c}`; $('game').append(d); setTimeout(() => d.remove(), 1100); }
-function bullet(a, b) { const [x, y] = mid(a), [X, Y] = mid(b), d = document.createElement('i'); d.className = 'bul'; $('game').append(d); const an = Math.atan2(Y - y, X - x) * 180 / Math.PI; d.animate([{transform:`translate(${x}px,${y}px) rotate(${an}deg)`}, {transform:`translate(${X}px,${Y}px) rotate(${an}deg)`}], {duration:230, delay:260, fill:'both'}).onfinish = () => d.remove(); }
+function bullet(a, b, delay = 260) { const [x, y] = Array.isArray(a) ? a : mid(a), [X, Y] = mid(b), d = document.createElement('i'); d.className = 'bul'; $('game').append(d); const an = Math.atan2(Y - y, X - x) * 180 / Math.PI; d.animate([{transform:`translate(${x}px,${y}px) rotate(${an}deg)`}, {transform:`translate(${X}px,${Y}px) rotate(${an}deg)`}], {duration:190, delay, fill:'both'}).onfinish = () => d.remove(); }
 // effetti di polvere legati a ogni carta
 const HOOF = /^(cavallo|bandidos|pony|carovana|carovana2|cassaforte|conestoga|scippo)$/, GUN = /^(spara|colpo|flintlock|knife|sventagliata|caccia|springfield|derringer|pepperbox|mira|rapina)$/, ALLGUN = /^(mitraglia|howitzer)$/;
 function dustFor(ev, v) {
@@ -211,6 +211,11 @@ function dustFor(ev, v) {
   else if (k === 'tornado') Fx.tornado(...pos('mid')); else if (/^(prossima|vapore|serbatoio|c_)/.test(k)) Fx.steam(); else if (k === 'fantasma') Fx.ghost(...at); else if (/^(pugno|rissa|sgambetto|frusta|duello)$/.test(k) && ev.to !== undefined) setTimeout(() => Fx.dust(...mid(ev.to), 1.3), 420);
 }
 const shake = p => document.querySelector(`[data-p="${p}"]`)?.classList.add('shake');
+// BANG!: la pistola 3D esce dal tiratore, punta e spara. Falso se il 3D non c'e': resta lo sparo semplice
+function pistol(ev) {
+  if (!window.Gun || ev.to === undefined || ev.to === ev.p) return false; const b = mid(ev.to), m = Gun.fire(mid(ev.p), b); if (!m) return false; const T = Gun.HIT, d = Math.hypot(b[0] - m[0], b[1] - m[1]) || 1;
+  Snd.play('arma', .5); bullet(m, ev.to, T); Fx.shot(m.map((q, i) => q - (b[i] - m[i]) / d * 46), b, T); setTimeout(() => { Snd.play('spara'); shout('Bang!', '#b3150c'); }, T - 20); setTimeout(() => shake(ev.to), T + 170); return true;
+}
 let PT; function poster(html, ms, cls = '') { clearTimeout(PT); $('poster').innerHTML = `<div class="post ${cls}">${html}</div>`; if (ms) PT = setTimeout(() => { $('poster').innerHTML = ''; }, ms); }
 function show(v, ev) {
   const old = V; if (old && old.req && v.req && old.req.n === v.req.n) v.reqAt = old.reqAt; else { sel = []; cur = null; info = ''; v.reqAt = Date.now(); if (old && old.req) modal(); if (D && D.g) D.g.remove(); D = null; $('arrow').setAttribute('hidden', ''); }
@@ -220,9 +225,10 @@ function show(v, ev) {
     case 'turn': $('poster').innerHTML = ''; if (ev.p === v.me) { Snd.play('turno'); shout('Tocca a te!', '#a34a00', 'band'); } else Snd.play('carta', .5); break;
     case 'draw': Snd.play('carta', .8); if (ev.p !== v.me) for (let i = 0; i < Math.min(ev.k, 4); i++) fly(Art.back(), pos('deck'), mid(ev.p), i * 90); break;
     case 'steal': Snd.play('panico', .6); if (ev.p !== v.me) fly(Art.back(), mid(ev.from), mid(ev.p)); break;
-    case 'play': { dustFor(ev, v); const k = ev.s || (ev.big ? ev.card.k : null); k ? Snd.card(k) : Snd.play('carta'); fly(Art.card(ev.card), mid(ev.p), ev.big || ev.to === undefined ? pos('pile') : mid(ev.to));
-      if (ev.big) { shout(ev.big, /spara|mitraglia|duello/.test(ev.s) ? '#b3150c' : '#5a2c0c'); if (ev.to !== undefined && ev.to !== ev.p) { if (GUN.test(ev.s)) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } setTimeout(() => shake(ev.to), 420); } } break; }
-    case 'shot': Snd.play('spara'); shout('Bang!', '#b3150c'); if (ev.p !== ev.to) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } else Fx.impact(...mid(ev.p)); setTimeout(() => shake(ev.to), 420); break;
+    case 'play': { dustFor(ev, v); const k = ev.s || (ev.big ? ev.card.k : null); const gun = ev.big && k === 'spara' && pistol(ev); gun ? Snd.play('carta', .6) : k ? Snd.card(k) : Snd.play('carta'); fly(Art.card(ev.card), mid(ev.p), ev.big || ev.to === undefined ? pos('pile') : mid(ev.to));
+      if (ev.big && !gun) { shout(ev.big, /spara|mitraglia|duello/.test(ev.s) ? '#b3150c' : '#5a2c0c'); if (ev.to !== undefined && ev.to !== ev.p) { if (GUN.test(ev.s)) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } setTimeout(() => shake(ev.to), 420); } } break; }
+    case 'shot': { if (pistol(ev)) break;
+      Snd.play('spara'); shout('Bang!', '#b3150c'); if (ev.p !== ev.to) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } else Fx.impact(...mid(ev.p)); setTimeout(() => shake(ev.to), 420); break; }
     case 'hit': Snd.play(ev.why === 'snake' ? 'serpente' : 'colpito'); shake(ev.p); Fx.hit(...mid(ev.p)); pop(ev.p, '−' + ev.k, '#ff4a3d'); if (ev.p === v.me) { shout('Colpito!', '#b3150c'); $('game').classList.add('hurt'); setTimeout(() => $('game').classList.remove('hurt'), 700); } break;
     case 'heal': Fx.heal(...mid(ev.p)); Snd.play('birra', .5); pop(ev.p, '+1', '#7dff5a'); break;
     case 'miss': Fx.dust(...mid(ev.p), 1.2); Snd.play('schivata'); pop(ev.p, 'Schivato!', '#fff'); break;
@@ -352,10 +358,10 @@ function setup(online) {
   ${X.length > 5 ? '<p>Con tante espansioni insieme il tavolo si riempie: consiglio 2 o 3 alla volta.</p>' : ''}<p id="msg" role="status"></p><div class="row"><button class="btn go" data-go>${online ? 'Apri la stanza' : 'Inizia la partita'}</button><button class="btn" data-m="${online ? 'multi' : 'modes'}">Indietro</button></div></div>`;
 }
 const invite = Net.mode === 'exe' && /^#[A-Za-z]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : ''; let page = '';
-// "Metti sul desktop": nel programma crea il collegamento BANG!, dentro Claude installa il gioco come app
+// "Metti sul desktop": dentro Claude installa il gioco come app
 async function deskBtn() {
   const E = window.BANG_EXE, show = (t, f) => { const b = $('desk'); if (!b) return; b.hidden = false; b.disabled = false; b.textContent = t; b.onclick = () => { Snd.play('arma', .5); f(b); }; };
-  if (E) { if (E.desk) show('Metti sul desktop', async b => { b.disabled = true; const r = await fetch('desktop', {method:'POST', headers:{'x-key':E.key}}).catch(() => null); if (r && r.ok) { b.textContent = 'Fatto, guarda il desktop'; } else b.disabled = false, b.textContent = 'Non riuscito, riprova'; }); return; }
+  if (E) return; // nel programma il collegamento lo crea l'installazione
   const d = await Net.desk; if (!d || !d.install) return; const st = await d.install.state().catch(() => ''); if (st === 'available') show('Metti sul desktop', () => d.install.request().then(x => { if (x === 'installed' && $('desk')) $('desk').hidden = true; }, () => {}));
 }
 async function installer() { const d = await Net.desk, b = $('inst'); if (!d || !d.install || !b) return; const st = await d.install.state().catch(() => ''); if (!$('inst') || !(st === 'available' || st === 'installed' && d.install.open)) return; const B = $('inst'); B.hidden = false; B.textContent = st === 'available' ? 'Installa sul PC' : 'Apri il programma'; B.onclick = () => d.install[st === 'available' ? 'request' : 'open']().then(installer, () => {}); }
@@ -388,6 +394,7 @@ async function playIntro() {
   if (id !== intro) return; const [, x, y] = C(); Snd.play('esplosione', .9); Fx.boom(x, y); Fx.dust(x, y, 2.6); endIntro();
   document.querySelector('.sky').animate([{transform:'scale(1.35)', filter:'brightness(3.5)'}, {transform:'none', filter:'none'}], {duration:900, easing:EASE}); $('logo').animate([{transform:'scale(1.45)'}, {transform:'scale(.95)', offset:.5}, {transform:'none'}], {duration:520, easing:'ease-out'});
 }
+setTimeout(() => window.Gun && Gun.warm(), 4000);
 if (window.TEST && !TEST.intro) endIntro(); else playIntro();
 $('home').addEventListener('pointerdown', () => { if ($('home').classList.contains('intro')) endIntro(); });
 if (Net.mode === 'claude') Net.desk.then(d => { if (!d || !d.app) return; const c = document.createElement('canvas'), i = new Image(); c.width = c.height = 256; i.onload = () => { c.getContext('2d').drawImage(i, 0, 0, 256, 256); d.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {}); }; i.src = 'img/icona.webp'; });

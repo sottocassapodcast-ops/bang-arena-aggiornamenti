@@ -1,14 +1,15 @@
 {
- "v": 4,
+ "v": 7,
  "launcher": 1,
- "note": "Niente piu' schermo nero se mancano dei file",
+ "note": "Pistola 3D quando giochi un BANG!",
  "files": {
-  "index.html": "fa56a60f41049990d016dc615f7871fe13a4cb970a970df3cdeca9fe94840344",
+  "index.html": "61408f12ad0f864d992d188bf811a646a3c087fbf631fd2ecfc4432531bb8ee2",
   "style.css": "7c0bafa19fb24c7c2fe472225a2ec0ea454d7035b27d91f46f40eb041474a3da",
   "engine.js": "006883fa0a7b4df3f9da8e5f19daa97f54001f06041edf6a1b0ea7ae6e1cedd6",
   "audio.js": "11a4a671aeff9e05febd085db4e54c9ce09b97c4d32dad95536bfa2ab304b8e3",
   "fx.js": "473213ac9c0d355ec2a8d5d23ce3fd23132a2ad0d4f64fa98ae52a17bdfc3c43",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "37ec68de6e5c3b72a45b638788a5df8e7704d11e6d37fe45f626003d3f9919f5"
+  "ui.js": "fedd6042a33e32bcf896fb6fd7fc574d769ad84436fd5362294e434003cc0ca7",
+  "pistola.js": "27018572565824b6882203be0bcbe7ca1814f736c957e94d115c18397e7b2305"
  }
 }
