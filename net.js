@@ -1,8 +1,8 @@
 // Collegamento fra i giocatori. La partita gira sempre sul PC di chi crea la stanza.
-// claude: messaggi cifrati attraverso il cloud di Claude; exe: programma sul PC di chi ospita; peer: sito normale.
+// claude: messaggi cifrati attraverso il cloud di Claude; web e exe: sito e programma per Windows, tutti e due attraverso lo stesso centralino, quindi i codici valgono ovunque.
 (function () {
 'use strict';
-const E = window.BANG_EXE, mode = E ? 'exe' : window.TESTROOM || window.claude || /claude/.test(location.hostname) ? 'claude' : 'peer';
+const E = window.BANG_EXE, mode = E ? 'exe' : window.TESTROOM || window.claude || /claude/.test(location.hostname) ? 'claude' : 'web';
 const emitter = o => { const L = {}; o.on = (k, f) => { (L[k] = L[k] || []).push(f); return o; }; o.fire = (k, ...a) => (L[k] || []).slice().forEach(f => f(...a)); return o; };
 const err = type => Object.assign(Error(type), {type}), wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -67,13 +67,26 @@ function exeHost(code) { return new Promise((ok, no) => {
   w.onclose = () => { if (!up) no(err('net')); conns.forEach(c => { c.open = false; c.fire('close'); }); }; w.onerror = () => {}; }); }
 const exeJoin = async code => { let w; return {stop() { if (w) w.close(); }, connect() { const c = emitter({open:false, send(o) { if (c.open) w.send(JSON.stringify(o)); }, close() { w.close(); }}); w = ws('join=' + code); w.onopen = () => { c.open = true; c.fire('open'); }; w.onmessage = m => c.fire('data', JSON.parse(m.data)); w.onclose = e => { c.open = false; if (e.code === 4004) c.fire('error', err('none')); else c.fire('close'); }; return c; }}; };
 
-// --- sito normale
-const PRE = 'bangarena-it-', lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'peer.js'; s.onload = ok; s.onerror = () => no(err('net')); document.head.append(s); });
-const newPeer = async id => { await lib(); return new Promise((ok, no) => { const p = new Peer(id, window.PEER_OPTS || {}); p.once('open', () => ok(p)); p.once('error', e => { p.destroy(); no(e); }); setTimeout(() => no(err('net')), 15000); }); };
-async function peerHost(code) { const p = await newPeer(PRE + code), room = emitter({code, stop:() => p.destroy()}); p.on('disconnected', () => { if (!p.destroyed) p.reconnect(); }); p.on('connection', c => room.fire('connection', c)); return room; }
-async function peerJoin(code) { const p = await newPeer(); return {stop:() => p.destroy(), connect() { if (p.disconnected && !p.destroyed) p.reconnect(); const c = emitter({open:false, send:o => k && k.send(o), close:() => k && k.close()}), k = p.connect(PRE + code, {reliable:true}); let done = 0; const end = (t, x) => { if (done++) return; c.open = false; clearTimeout(T); c.fire(t, x); }, T = setTimeout(() => { if (k && k.open) return; k && k.close(); end('close'); }, 9000);
-  if (!k) { setTimeout(() => end('close')); return c; } k.on('open', () => { clearTimeout(T); c.open = true; c.fire('open'); }); k.on('data', m => c.fire('data', m)); k.on('close', () => end('close')); k.on('error', () => end('close')); p.once('error', e => { if (e.type === 'peer-unavailable') end('error', err('none')); }); return c; }}; }
+// --- centralino su internet: stesso codice dal sito, dal telefono e dal programma
+const SITE = window.BANG_SITO || (mode === 'web' && location.protocol === 'https:' ? location.origin + '/' : 'https://bang.saloon-arena.workers.dev/'), hub = q => new WebSocket(SITE.replace(/^http/, 'ws') + 'ws?' + q);
+// una linea caduta in silenzio si riconosce perche' non risponde piu' al ping
+const alive = w => { let ok = true; const T = setInterval(() => { if (w.readyState > 1) return clearInterval(T); if (w.readyState !== 1) return; if (!ok) { clearInterval(T); w.close(); w.onclose && w.onclose({code:1006}); w.onclose = null; return; } ok = false; w.send('ping'); }, 12000); return {pong:d => { ok = true; return d === 'pong'; }, stop:() => clearInterval(T)}; };
+function webHost(code) { return new Promise((ok, no) => {
+  const key = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''), conns = new Map(), room = emitter({code, link:{link:SITE + '#' + code}, stop() { off = true; w.onclose = null; w.close(); drop(); }}); let w, up = false, off = false, tries = 0;
+  const drop = () => { const l = [...conns.values()]; conns.clear(); l.forEach(c => { c.open = false; c.fire('close'); }); }, put = o => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
+  const T = setTimeout(() => { if (!up) { off = true; w.close(); no(err('net')); } }, 9000);
+  const dial = () => { const me = w = hub('key=' + key + '&code=' + code), a = alive(me);
+    me.onmessage = m => { if (me !== w || a.pong(m.data)) return; const d = JSON.parse(m.data); if (d.ready) { tries = 0; if (!up) { up = true; clearTimeout(T); ok(room); } return; }
+      let c = conns.get(d.c); if (d.x) { if (c) { conns.delete(d.c); c.open = false; c.fire('close'); } return; }
+      if (d.o) { c = emitter({open:true, send(o) { if (this.open) put({c:d.c, m:o}); }, close() { put({c:d.c, x:1}); }}); conns.set(d.c, c); room.fire('connection', c); } else if (c) c.fire('data', d.m); };
+    // la linea di chi ospita cade: si richiama, e gli amici rientrano da soli
+    me.onclose = () => { a.stop(); if (me !== w || off) return; drop(); if (!up) { if (++tries > 2) { off = true; clearTimeout(T); return no(err('net')); } } else if (++tries > 60) return; setTimeout(() => off || dial(), up ? Math.min(3000, 400 * tries) : 700); }; };
+  dial(); }); }
+const webJoin = async code => { let w; return {patient:true, stop() { if (w) w.close(); }, connect() { const c = emitter({open:false, send(o) { if (c.open) me.send(JSON.stringify(o)); }, close() { me.close(); }}), me = w = hub('join=' + code), a = alive(me);
+  me.onopen = () => { c.open = true; c.fire('open'); }; me.onmessage = m => { if (!a.pong(m.data)) c.fire('data', JSON.parse(m.data)); }; me.onclose = e => { a.stop(); c.open = false; if (e.code === 4004) c.fire('error', err('none')); else c.fire('close'); }; return c; }}; };
+// il programma ospita su internet; se il centralino non risponde resta la rete di casa
+const pcHost = code => webHost(code).catch(() => exeHost(code).then(r => { r.lan = true; return r; }));
 
-window.Net = {mode, guest:!!E && !E.key, host:{claude:claudeHost, exe:exeHost, peer:peerHost}[mode], join:{claude:claudeJoin, exe:exeJoin, peer:peerJoin}[mode],
+window.Net = {mode, guest:!!E && !E.key, host:{claude:claudeHost, exe:pcHost, web:webHost}[mode], join:{claude:claudeJoin, exe:E && !E.key ? exeJoin : webJoin, web:webJoin}[mode],
   desk:mode === 'claude' && window.claude && claude.use ? claude.use('desktop').catch(() => null) : Promise.resolve(null)};
 })();

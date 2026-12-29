@@ -9,7 +9,7 @@ const MAP = {spara:'spara', sventagliata:'mitraglia', mitraglia:'mitraglia', how
   carovana:'diligenza', carovana2:'diligenza', cassaforte:'monete', poker:'monete', taglia:'monete', sacco:'monete', forziere:'monete', barile:'barile', scippo:'panico', sgambetto:'frusta', frusta:'frusta', cancan:'piano', ragtime:'piano', pugno:'pugno', rissa:'pugno', springfield:'fucile', caccia:'fucile', bigfifty:'arma', tomahawk:'coltello', pugnale:'coltello', tornado:'tornado',
   fantasma:'fantasma', c_ghost:'fantasma', serpente:'serpente', placca:'metallo', campanile:'evento', prossima:'treno', vapore:'treno', serbatoio:'treno', colpo:'spara', knife:'spara', flintlock:'spara', derringer:'spara', pepperbox:'spara', rapina:'spara', mira:'fucile', ricarica:'arma', binocolo:'arma', binodc:'arma'};
 for (const k of ['birra', 'whisky', 'tequila', 'cicchetto', 'fusto', 'borraccia', 'ultimogiro', 'birragold']) MAP[k] = 'birra';
-const NAMES = 'arma barile birra carta cavallo colpito diligenza duello emporio esplosione frecce frusta miccia mitraglia monete morte panico prigione saloon schivata sconfitta spara turno vittoria treno pugno fantasma serpente cannone fucile coltello tornado evento pepita piano metallo'.split(' ');
+const NAMES = 'arma barile birra carta cavallo colpito diligenza duello emporio esplosione frecce frusta miccia mitraglia monete morte panico prigione saloon schivata sconfitta spara turno vittoria treno pugno fantasma serpente cannone fucile coltello tornado evento pepita piano metallo vinci perdi'.split(' ');
 const load = n => buf[n] = buf[n] || fetch(`audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => buf[n] = b).catch(() => { buf[n] = null; });
 function play(n, v = 1) {
   if (!ready || !vol.s) return; const b = buf[n];
@@ -18,6 +18,11 @@ function play(n, v = 1) {
   else load(n).then(() => buf[n] && play(n, v));
 }
 const card = c => play(MAP[c] || (Grilletto.CARDS[c] ? Grilletto.CARDS[c].w ? 'arma' : Grilletto.CARDS[c].b === 'w' ? 'treno' : 'carta' : 'carta'));
+// fine partita: la musica si abbassa e lascia il posto alla fanfara o alla pernacchia
+function finale(win) {
+  const n = win ? 'vinci' : 'perdi', old = win ? 'vittoria' : 'sconfitta'; if (!ready || !ac || !web) return play(old); const low = on => { if (gm) gm.gain.setTargetAtTime(vol.m * (on ? .08 : 1), ac.currentTime, on ? .08 : .6); };
+  Promise.resolve(load(n)).then(() => { const b = buf[n]; if (!b || !b.getChannelData) return play(old); low(true); play(n); setTimeout(low, b.duration * 1000 + 150, false); });
+}
 const setVol = () => { if (gm) gm.gain.value = vol.m; else if (el) el.volume = vol.m; if (gs) gs.gain.value = vol.s; };
 function next() { if (!list.length) list = mode === 'menu' ? ['menu'] : ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'].map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]); el.src = `audio/${list.pop()}.mp3`; if (vol.m) el.play().catch(() => {}); }
 function music(m) { if (mode === m) return; mode = m; list = []; if (ready) next(); }
@@ -34,5 +39,5 @@ try { const t = new AudioContext(); if (t.state === 'running') wake(); t.close()
 // fruscio del vento, fatto al momento: rumore filtrato che cresce, passa da un lato all'altro e si spegne
 let hiss; function wind(d, s) { if (!ready || !ac || !vol.s || ac.state !== 'running') return; if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const x = hiss.getChannelData(0); let l = 0; for (let i = 0; i < x.length; i++) { l = l * .97 + (Math.random() * 2 - 1) * .03; x[i] = l * 9; } }
   const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(); n.buffer = hiss; n.loop = true; f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(720 * s, t + 1.5); f.frequency.linearRampToValueAtTime(430, t + 2.5); f.frequency.linearRampToValueAtTime(640, t + 3.2); f.frequency.linearRampToValueAtTime(240, t + 4.8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.34 * s, t + 1.4); g.gain.linearRampToValueAtTime(.2 * s, t + 2.6); g.gain.linearRampToValueAtTime(0, t + 4.8); p.pan.setValueAtTime(-.7 * d, t); p.pan.linearRampToValueAtTime(.7 * d, t + 4.5); n.connect(f).connect(g).connect(p).connect(gs); n.start(); n.stop(t + 4.9); }
-window.Snd = {play, wind, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
+window.Snd = {play, finale, wind, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
 })();

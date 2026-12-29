@@ -30,7 +30,7 @@ function RULES() {
 <h3>Il tuo turno</h3><p>Peschi 2 carte, giochi quante ne vuoi (ma un solo Bang!), poi scarti fino ad avere tante carte quante sono le tue vite. Per giocare una carta toccala e premi Gioca, oppure trascinala sul campo o sul bersaglio.</p>
 <h3>Distanza e tiro</h3><p>Chi ti siede accanto è a distanza 1, il successivo a 2, contando dal lato più corto e solo i vivi. Senza arma tiri a 1.</p>
 <h3>Estrarre!</h3><p>Barile, Prigione e Dinamite fanno girare la prima carta del mazzo: contano il seme e il valore nell'angolo.</p>
-<h3>Taglie</h3><p>Chi elimina un Fuorilegge pesca 3 carte. Lo Sceriffo che elimina un Vice perde tutte le sue. In 3 i ruoli sono scoperti: il Vice caccia il Rinnegato, il Rinnegato il Fuorilegge, il Fuorilegge il Vice.</p><h3>Modelli 3D</h3><p>"Western Revolver" di Giroo e "Thompson submachine gun" di Artem Goyko, "Saloon" di Andrew_Fox, "Cowboy Hat" di Pieter Ferreira, "Mexican Sombrero" di JuiceV2, "Boot" di denj666, "Stylized Beer Mug" di Kačaran3D, "Whiskey and Wine Low-Poly Bottles" di Helyeouka, "Dynamite" di MaX3Dd, "Barrels" di RipeR, "Horse Rigged(Game Ready)" di abhayexe, "Low-Poly Prison Cage  Free Game Asset" di BuntyS, "Antique Iron Safe" di pixelgrapher, "Blizulki the Steam Engine (WIP)" di TWISTED Y, "Tomahawk" di leha_pu, "Cactus | Pack" di YadroGames, "Cannon" di Lyskilde, "Bell near Udzo Monastery" di Nik, "Leather Book" di Smoggybeard, "Bow and arrows" di alixor22, "Bowie knife" di Redpool, "boxing gloves" di ayumi ikeda, "Low Poly Poker Chips & Cards" di Designed By Jonathan, "Military Canteen" di FrieDev, "Bag of Money" di Glowbox 3D, "Stylized Crates" di David DeTogni, "CC0 - Spyglass" di plaggy, "Skull" di DJMaesen, "Gold Nugget" di rivetech, "Stylized Cowboy Cart" di mRiot, "Animated Drunken Twin Cowboys" di LasquetiSpice, "Drunk Walk" di zachz04, da sketchfab.com, licenza CC BY 4.0, alleggeriti per il gioco.</p>
+<h3>Taglie</h3><p>Chi elimina un Fuorilegge pesca 3 carte. Lo Sceriffo che elimina un Vice perde tutte le sue. In 3 i ruoli sono scoperti: il Vice caccia il Rinnegato, il Rinnegato il Fuorilegge, il Fuorilegge il Vice.</p><h3>Modelli 3D</h3><p>"Western Revolver" di Giroo e "Thompson submachine gun" di Artem Goyko, "Saloon" di Andrew_Fox, "Cowboy Hat" di Pieter Ferreira, "Mexican Sombrero" di JuiceV2, "Boot" di denj666, "Stylized Beer Mug" di Kačaran3D, "Whiskey and Wine Low-Poly Bottles" di Helyeouka, "Dynamite" di MaX3Dd, "Barrels" di RipeR, "Title Midnight – Rigged & Animated Western Horse" di Hoodbooger420, "Low-Poly Prison Cage  Free Game Asset" di BuntyS, "Antique Iron Safe" di pixelgrapher, "Blizulki the Steam Engine (WIP)" di TWISTED Y, "Tomahawk" di leha_pu, "Cactus | Pack" di YadroGames, "Cannon" di Lyskilde, "Bell near Udzo Monastery" di Nik, "Leather Book" di Smoggybeard, "Bow and arrows" di alixor22, "Bowie knife" di Redpool, "boxing gloves" di ayumi ikeda, "Low Poly Poker Chips & Cards" di Designed By Jonathan, "Military Canteen" di FrieDev, "Bag of Money" di Glowbox 3D, "Stylized Crates" di David DeTogni, "CC0 - Spyglass" di plaggy, "Skull" di DJMaesen, "Gold Nugget" di rivetech, "Stylized Cowboy Cart" di mRiot, "Animated Drunken Twin Cowboys" di LasquetiSpice, "Drunk Walk" di zachz04, da sketchfab.com, licenza CC BY 4.0, alleggeriti per il gioco.</p>
 ${['base', ...Object.keys(EXP)].map(e => `<details data-e="${e}"><summary>${e === 'base' ? 'Gioco base' : EXP[e].n}</summary><div></div></details>`).join('')}`.replace(/$/, '') + (setTimeout(() => $('modal').querySelectorAll('details').forEach(d => d.ontoggle = () => { const b = d.lastElementChild; if (d.open && !b.innerHTML) b.innerHTML = X(d.dataset.e) || '<p>Nessuna carta in più.</p>'; })), '');
 }
 
@@ -79,9 +79,17 @@ const still = matchMedia('(prefers-reduced-motion:reduce)'), EASE = 'cubic-bezie
 let from = null; // da dove arriva la prossima carta in mano: null = dal mazzo
 const keyOf = e => e.dataset.c ? 'c' + e.dataset.c : e.dataset.t ? 't' + e.dataset.t : 'p' + e.dataset.p, movers = () => $('game').querySelectorAll('#hand [data-c],.seat,.seat [data-t]');
 const midOf = e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+// titoli su una riga: se non ci stanno si rimpiccioliscono, mai tagliati coi puntini
+const fitted = new Map();
+function fit() {
+  const L = [...document.querySelectorAll('.exps b,.plate b,.stz b,.stz span')]; L.forEach(e => { e.style.fontSize = ''; }); L.map(e => [e, e.clientWidth / e.scrollWidth, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, k, f]) => { if (k < 1) e.style.fontSize = Math.max(f * .55, Math.floor(f * k * 10) / 10 - .2) + 'px'; });
+  // carte in tavola: nome ed effetto interi dentro il riquadro; la misura trovata si ricorda
+  const T = [...document.querySelectorAll('.tile')].map(t => [t, t.children[1], t.clientWidth, t.clientHeight]).filter(x => x[1] && x[1].clientWidth);
+  for (const [t, s, w, h] of T) { const id = s.textContent + w + 'x' + h; let k = fitted.get(id); if (!k) { for (k = 1; k > .5; k -= .06) { s.style.fontSize = k + 'em'; if (s.offsetHeight <= h && [...s.children].every(e => e.scrollWidth <= e.clientWidth)) break; } if (document.fonts && document.fonts.status === 'loaded') fitted.set(id, k); } s.style.fontSize = k + 'em'; }
+}
 function paint() {
-  if (!V) return; if (still.matches) return draw();
-  const old = new Map(); movers().forEach(e => old.set(keyOf(e), midOf(e))); draw(); const deck = from || pos('deck'); let fresh = 0;
+  if (!V) return; if (still.matches) { draw(); return fit(); }
+  const old = new Map(); movers().forEach(e => old.set(keyOf(e), midOf(e))); draw(); fit(); const deck = from || pos('deck'); let fresh = 0;
   const now = [...movers()].map(e => [e, keyOf(e), midOf(e)]); // prima si legge tutto, poi si anima
   const seatD = {}; for (const [e, k, m] of now) if (k[0] === 'p' && old.has(k)) { const o = old.get(k); seatD[k] = [o[0] - m[0], o[1] - m[1]]; }
   for (const [e, k, m] of now) {
@@ -226,7 +234,8 @@ function tommy(ev, v) {
 // oggetto 3D di ogni carta: ce l'ha solo chi ha un modello che c'entra davvero
 const OBJ = {birra:'birra', whisky:'whisky', tequila:'whisky', cicchetto:'whisky', borraccia:'borraccia', fusto:'barile', barile:'barile', giro:'saloon', carovana:'carro', carovana2:'carro', conestoga:'carro', cassaforte:'cassaforte', forziere:'cassaforte', bottega:'cassa', cassa:'cassa', dinamite:'dinamite', bomba:'dinamite', gattabuia:'cella', cavallo:'cavallo', pony:'cavallo', binocolo:'cannocchiale', binodc:'cannocchiale', pugno:'guanto', rissa:'guanto', tomahawk:'tomahawk', freccia:'arco', agguato:'arco', pugnale:'pugnale', knife:'pugnale', bibbia:'libro', cappello:'cappello', sombrero:'sombrero', poker:'carte', assomanica:'carte', sacco:'sacco', taglia:'sacco', campanile:'campana', howitzer:'cannone', cactus:'cactus', fantasma:'teschio', vapore:'treno', prossima:'treno', rapina:'treno'},
   OBJ_EQ = {bicchierino:'whisky', bottiglia:'whisky', rum:'whisky', corsaoro:'pepita', setaccio:'pepita', stivali:'stivale', union:'treno'};
-const prop = (k, p, to) => !!k && !!window.Gun && Gun.prop(k, mid(p), to === undefined || to === p ? null : mid(to));
+let hold = 0; // il cavallo attraversa tutto il tavolo: la mossa dopo lo aspetta
+const prop = (k, p, to) => { const ok = !!k && !!window.Gun && Gun.prop(k, mid(p), to === undefined || to === p ? null : mid(to)); if (ok && k === 'cavallo') hold = Date.now() + 2200; return ok; };
 let PT; function poster(html, ms, cls = '') { clearTimeout(PT); $('poster').innerHTML = `<div class="post ${cls}">${html}</div>`; if (ms) PT = setTimeout(() => { $('poster').innerHTML = ''; }, ms); }
 function show(v, ev) {
   const old = V; if (old && old.req && v.req && old.req.n === v.req.n) v.reqAt = old.reqAt; else { sel = []; cur = null; info = ''; v.reqAt = Date.now(); if (old && old.req) modal(); if (D && D.g) D.g.remove(); D = null; $('arrow').setAttribute('hidden', ''); }
@@ -260,7 +269,7 @@ function show(v, ev) {
 }
 const names = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
 function end() {
-  const W = V.ps.filter(p => p.won), mine = V.ps[V.me].won, team1 = V.over[0] === 'p' ? 'Ultimo rimasto in piedi' : {legge:'Vince la legge', fuori:'Vincono i Fuorilegge', rinnegato:'Vince il Rinnegato', nessuno:'Non è rimasto nessuno'}[V.over]; Snd.play(mine ? 'vittoria' : 'sconfitta');
+  const W = V.ps.filter(p => p.won), mine = V.ps[V.me].won, team1 = V.over[0] === 'p' ? 'Ultimo rimasto in piedi' : {legge:'Vince la legge', fuori:'Vincono i Fuorilegge', rinnegato:'Vince il Rinnegato', nessuno:'Non è rimasto nessuno'}[V.over]; Snd.finale(mine);
   poster(`${W.length ? Array.from({length:44}, (_, i) => `<i class="conf" style="left:${i * 37 % 100}%;animation-delay:${i * 83 % 1900}ms;--c:${['#ffd23e', '#e8a20c', '#fff3c4', '#d9361c'][i % 4]}"></i>`).join('') : ''}<div class="win"><h2>${W.length ? `${W.length > 1 ? 'Avete' : 'Hai'} spaccato, ${esc(names(W.map(p => p.name)))}!` : 'Pareggio di piombo!'}</h2><p>${team1}. ${mine ? 'Hai vinto!' : 'Stavolta hai perso.'}</p><div class="heroes">${W.map(p => `<div><div class="av">${Art.thumb((p.leg ? 'L_' : '') + p.ch)}</div><b>${esc(p.name)}</b><span class="role ${p.team || p.role}">${team(p)}</span></div>`).join('')}</div>${V.ps.length > W.length ? `<div class="losers">${V.ps.filter(p => !p.won).map(p => `<div><div class="av">${Art.thumb(p.ch)}</div><b>${esc(p.name)}</b><span class="role ${p.team || p.role}">${team(p)}</span></div>`).join('')}</div>` : ''}<div class="row">${V.guest ? '' : '<button class="btn go" id="again">Rivincita</button>'}<button class="btn" id="tohome">Torna al menu</button></div></div>`, 0, 'final');
   const a = $('again'); if (a) a.onclick = () => { $('poster').innerHTML = ''; quit.again(); }; $('tohome').onclick = () => goHome();
 }
@@ -275,7 +284,7 @@ async function hostGame(seats, seed, log, again, exp) {
   const live = () => my === gen, out = (i, ev) => { const v = g.view(i); v.timed = !solo; if (i === me) show(v, ev); else { v.guest = true; const c = seats[i].net.conn; if (c && c.open) c.send({v, ev}); } };
   const g = new Game(seats, seed, {
     view: ev => { if (live()) seats.forEach((s, i) => { if (!s.bot) out(i, ev); }); },
-    pause: async ms => { await wait(ms * sp()); if (!live()) await stopped; },
+    pause: async ms => { await wait(Math.max(ms * sp(), Math.min(2200, hold - Date.now()))); if (!live()) await stopped; },
     ask: async (p, r) => {
       const s = seats[p]; let a;
       if (s.bot) { await wait((400 + Math.random() * 400) * sp()); a = botAnswer(g, p, r); }
@@ -303,7 +312,7 @@ function oops(e) { console.error(e); goHome('Qualcosa si è rotto e la partita s
 const msg = t => { const e = $('msg'); if (e) e.textContent = t; }, WHY = {perm:'Chi ha condiviso il gioco ti ha dato solo la visione: puoi entrare in una stanza, non crearla.', noroom:'Il collegamento di Claude non risponde. Controlla di aver fatto l’accesso e che il gioco sia stato condiviso con te per nome.'}, why = (e, t) => msg(WHY[e && e.type] || t);
 const expNames = l => l.length ? 'Espansioni: ' + l.map(k => EXP[k].n).join(', ') : 'Gioco base, senza espansioni';
 function lobby(code, names, n, host, exp) { screen('lobby'); $('code').textContent = code; $('start').hidden = !host; if (!host) $('llink').hidden = true; $('lexp').textContent = expNames(exp || []);
-  $('lmsg').textContent = host ? (Net.mode === 'exe' ? 'Gli amici sulla tua stessa rete aprono il link qui sotto, anche dal telefono.' : Net.mode === 'peer' ? 'Manda il link qui sotto agli amici: si gioca anche dal telefono, da qualsiasi casa.' : 'Dai questo codice agli amici.') + ' I posti vuoti li prendono i bot. Tieni aperta questa pagina: se la chiudi la partita finisce.' : 'Sei dentro. Aspetta che chi ha creato la stanza dia il via.';
+  $('lmsg').textContent = host ? (host === 'lan' ? 'Senza internet si gioca solo in casa: gli amici sulla tua stessa rete aprono il link qui sotto.' : Net.mode !== 'claude' ? 'Manda il link agli amici, oppure il codice: vale da qualsiasi casa, dal sito, dal telefono e dal programma.' : 'Dai questo codice agli amici.') + ' I posti vuoti li prendono i bot. Tieni aperta questa pagina: se la chiudi la partita finisce.' : 'Sei dentro. Aspetta che chi ha creato la stanza dia il via.';
   $('who').innerHTML = Array.from({length:n}, (_, i) => `<li>${names[i] ? esc(names[i]) : '<i>Posto libero (bot)</i>'}</li>`).join(''); }
 // --- chat ed emote: passano da chi ospita, non si salvano e spariscono dopo 5 secondi
 const EMO = ['🤠', '😂', '😡', '😱', '😭', '👏', '🍺', '🤫'], CHAT_MS = 5000; let talk = null, chatT = 0;
@@ -323,7 +332,7 @@ async function host() {
   let peer; try { peer = await Net.host(code); } catch (e) { return why(e, 'Non riesco ad aprire la stanza. Controlla la connessione e riprova.'); }
   if (my !== gen) return peer.stop();
   let seats = null; const stop = () => peer.stop();
-  const list = () => { const names = [name, ...guests.map(g => g.name)]; lobby(code, names, n, true, exp); guests.forEach(g => g.conn.open && g.conn.send({lobby:names, code, n, exp})); };
+  const list = () => { const names = [name, ...guests.map(g => g.name)]; lobby(code, names, n, peer.lan ? 'lan' : true, exp); guests.forEach(g => g.conn.open && g.conn.send({lobby:names, code, n, exp})); };
   const link = d => { if (my !== gen || !d) return; const L = $('llink'); L.hidden = false; L.innerHTML = d.link ? `<input readonly aria-label="Link per gli amici" value="${esc(d.link)}"><button class="btn blue">Copia il link</button>` : `<p>${d.link === null ? 'Questo PC non è collegato a nessuna rete: collegalo al Wi-Fi e crea di nuovo la stanza.' : 'Preparo il link per gli amici…'}</p>`; const B = L.querySelector('button'); if (B) B.onclick = () => { L.querySelector('input').select(); (navigator.clipboard ? navigator.clipboard.writeText(d.link) : Promise.reject()).then(() => { B.textContent = 'Copiato'; }, () => { document.execCommand('copy'); B.textContent = 'Copiato'; }); }; };
   // i posti a tavola sono mescolati: prima dell'inizio vale l'ordine della lista
   const spread = (who, m) => { const o = clean(m), p = seats ? seats.findIndex(s => who ? s.net === who : !s.net && !s.bot) : who ? guests.indexOf(who) + 1 : 0; if (!o || p < 0) return; o.p = p; bubble(o); guests.forEach(g => g.conn.open && g.conn.send({chat:o})); };
@@ -339,7 +348,7 @@ async function host() {
       } else if (me && 'a' in m) { if (me.got) me.got(m.n, m.a); } else if (me && ('say' in m || 'emo' in m)) { if (Date.now() - (me.said || 0) > 500) { me.said = Date.now(); spread(me, m); } } });
     c.on('close', () => { if (!seats && me && me.conn === c) { guests.splice(guests.indexOf(me), 1); list(); } }); });
   const go = () => { seats = withBots([{name}, ...guests.map(g => ({name:g.name, net:g}))], n); quit = {stop}; hostGame(seats, seedNew(), null, go, exp).catch(oops); };
-  quit = {stop}; $('start').onclick = go; msg(''); list(); setTalk(m => spread(null, m)); if (Net.mode === 'exe') link(peer.link || {}); if (Net.mode === 'peer') link({link:location.href.split('#')[0] + '#' + $('code').textContent});
+  quit = {stop}; $('start').onclick = go; msg(''); list(); setTalk(m => spread(null, m)); if (Net.mode !== 'claude') link(peer.link || {});
 }
 async function join() {
   const code = $('codein').value.trim().toUpperCase(); if (code.length !== 5) return msg('Il codice ha 5 lettere.');
@@ -347,7 +356,7 @@ async function join() {
   let peer, line, tries = 0, inn = false; try { peer = await Net.join(code); } catch (e) { return why(e, 'Connessione non riuscita. Riprova.'); }
   if (my !== gen) return peer.stop();
   quit = {stop:() => peer.stop()};
-  const lost = () => { if (my !== gen) return; if (++tries > 6) goHome(inn ? 'La stanza è stata chiusa.' : 'Stanza non trovata: controlla il codice.'); else setTimeout(connect, 1500); };
+  const lost = () => { if (my !== gen) return; if (++tries > (inn && peer.patient ? 45 : 6)) goHome(inn ? 'La stanza è stata chiusa.' : 'Stanza non trovata: controlla il codice.'); else setTimeout(connect, 1500); };
   function connect() { if (my !== gen) return; const c = line = peer.connect(); let done = 0; const fail = () => { if (!done++) lost(); };
     c.on('open', () => { tries = 0; c.send({join:name, token}); });
     c.on('data', m => { if (my !== gen) return; if (m.chat) return bubble(m.chat); if (!inn) setTalk(x => line.send(x)); inn = true; if (m.no) return goHome(m.no); if (m.lobby) return lobby(m.code, m.lobby, m.n, false, m.exp);
@@ -365,7 +374,7 @@ function setup(online) {
   return `<div class="panel setup"><h2>${online ? 'Crea una stanza' : 'Giocatore singolo'}</h2><div class="row"><label class="lab">Il tuo nome<input id="name" maxlength="14" autocomplete="nickname" placeholder="Pistolero" value="${esc(opt.name)}"></label>
   <div class="lab">Giocatori al tavolo<div class="seg">${[3, 4, 5, 6, 7, 8].map(n => `<button data-n="${n}" class="${n === opt.n ? 'on' : ''}" ${n > max ? 'disabled title="Serve Dodge City"' : ''}>${n}</button>`).join('')}</div></div></div>
   <div class="hd"><h3>Espansioni</h3><button class="link" data-all>${X.length ? 'Solo gioco base' : 'Scegli tutte'}</button></div>
-  <div class="exps">${Object.keys(EXP).map(k => `<button data-e="${k}" class="${X.includes(k) ? 'on' : ''}" aria-pressed="${X.includes(k)}">${Art.im({dodge:'a_howitzer', noon:'a_ev_mezzogiorno', fist:'a_ev_pugnodi', wild:'a_ev_wildwest', gold:'a_eq_setaccio', shadow:'a_fantasma', valley:'a_bandidos', armed:'a_bandoliera', train:'a_vapore', legends:'a_L_macigno', wanted:'a_claus'}[k])}<span><b>${EXP[k].n}</b><small>${EXP[k].d}</small></span></button>`).join('')}</div>
+  <div class="exps">${Object.keys(EXP).map(k => `<button data-e="${k}" class="${X.includes(k) ? 'on' : ''}" aria-pressed="${X.includes(k)}"><b>${EXP[k].n}</b>${Art.im({dodge:'a_howitzer', noon:'a_ev_mezzogiorno', fist:'a_ev_pugnodi', wild:'a_ev_wildwest', gold:'a_eq_setaccio', shadow:'a_fantasma', valley:'a_bandidos', armed:'a_bandoliera', train:'a_vapore', legends:'a_L_macigno', wanted:'a_claus'}[k])}<small>${EXP[k].d}</small></button>`).join('')}</div>
   ${X.length > 5 ? '<p>Con tante espansioni insieme il tavolo si riempie: consiglio 2 o 3 alla volta.</p>' : ''}<p id="msg" role="status"></p><div class="row"><button class="btn go" data-go>${online ? 'Apri la stanza' : 'Inizia la partita'}</button><button class="btn" data-m="${online ? 'multi' : 'modes'}">Indietro</button></div></div>`;
 }
 const invite = Net.mode !== 'claude' && /^#[A-Za-z]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : ''; let page = '';
@@ -416,6 +425,7 @@ $('blog').onclick = () => { if (V) modal(`<h2>Cronaca</h2><ul class="log">${V.li
 $('leave').onclick = () => goHome();
 $('bquit').onclick = () => { modal('<h2>Lasci la partita?</h2><p>La partita in corso andrà persa.</p><div class="row"><button class="btn red" id="yes">Esci</button><button class="btn" data-x>Resta</button></div>'); $('modal').querySelector('[data-x]').onclick = () => { modal(); paint(); }; $('yes').onclick = () => goHome(); };
 addEventListener('resize', () => V && paint());
+document.fonts && document.fonts.ready.then(() => fit()); new MutationObserver(fit).observe($('menu'), {childList:true}); addEventListener('resize', () => fit());
 const old = store('partita'); if (old && !invite && old.log && old.log.length) hostGame(old.seats, old.seed, old.log, solo, old.exp || []).catch(oops), endIntro();
 if (window.TEST) window.T = {get V() { return V; }, send, get sel() { return sel; }, paint, end, show};
 }
