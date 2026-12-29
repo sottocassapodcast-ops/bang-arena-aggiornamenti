@@ -9,7 +9,7 @@ const opt = Object.assign({n:5, exp:[], fast:0, name:''}, store('opzioni', undef
 let V = null, answer = null, sel = [], cur = null, quit = null, gen = 0, info = '';   // V: ultima vista ricevuta, cur: opzione scelta
 
 // --- finestre
-function modal(html, close) { $('modal').innerHTML = html ? `<div class="modal" role="dialog" aria-modal="true"><div class="panel">${html}${close ? `<button class="btn" data-x>${close === 1 ? 'Chiudi' : close}</button>` : ''}</div></div>` : ''; const x = $('modal').querySelector('[data-x]'); if (x) { x.onclick = () => { modal(); if (V) paint(); }; x.focus({preventScroll:true}); } }
+function modal(html, close) { $('modal').innerHTML = html ? `<div class="modal" role="dialog" aria-modal="true"><div class="frame"><div class="panel">${html}${close && close !== 1 ? `<button class="btn" data-x>${close}</button>` : ''}</div>${close === 1 ? '<button class="xx" data-x aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div></div>` : ''; const x = $('modal').querySelector('[data-x]'); if (x) { x.onclick = () => { modal(); if (V) paint(); }; x.focus({preventScroll:true}); } }
 const tap = (root, q, f) => root.querySelectorAll(q).forEach(e => { e.onclick = () => f(e); e.onkeydown = k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); e.click(); } }; });
 addEventListener('keydown', e => { if (e.key === 'Escape') { const x = $('modal').querySelector('[data-x]'); if (x) x.click(); else if (V && (sel.length || cur)) { sel = []; cur = null; paint(); } } });
 const def = (img, t, d) => `<div>${img}<p><b>${t}</b><br>${d}</p></div>`;
@@ -30,7 +30,7 @@ function RULES() {
 <h3>Il tuo turno</h3><p>Peschi 2 carte, giochi quante ne vuoi (ma un solo Bang!), poi scarti fino ad avere tante carte quante sono le tue vite. Per giocare una carta toccala e premi Gioca, oppure trascinala sul campo o sul bersaglio.</p>
 <h3>Distanza e tiro</h3><p>Chi ti siede accanto è a distanza 1, il successivo a 2, contando dal lato più corto e solo i vivi. Senza arma tiri a 1.</p>
 <h3>Estrarre!</h3><p>Barile, Prigione e Dinamite fanno girare la prima carta del mazzo: contano il seme e il valore nell'angolo.</p>
-<h3>Taglie</h3><p>Chi elimina un Fuorilegge pesca 3 carte. Lo Sceriffo che elimina un Vice perde tutte le sue. In 3 i ruoli sono scoperti: il Vice caccia il Rinnegato, il Rinnegato il Fuorilegge, il Fuorilegge il Vice.</p><h3>Modelli 3D</h3><p>"Western Revolver" di Giroo e "Thompson submachine gun" di Artem Goyko, da sketchfab.com, licenza CC BY 4.0, alleggeriti per il gioco.</p>
+<h3>Taglie</h3><p>Chi elimina un Fuorilegge pesca 3 carte. Lo Sceriffo che elimina un Vice perde tutte le sue. In 3 i ruoli sono scoperti: il Vice caccia il Rinnegato, il Rinnegato il Fuorilegge, il Fuorilegge il Vice.</p><h3>Modelli 3D</h3><p>"Western Revolver" di Giroo e "Thompson submachine gun" di Artem Goyko, "Saloon" di Andrew_Fox, "Cowboy Hat" di Pieter Ferreira, "Mexican Sombrero" di JuiceV2, "Boot" di denj666, "Stylized Beer Mug" di Kačaran3D, "Whiskey and Wine Low-Poly Bottles" di Helyeouka, "Dynamite" di MaX3Dd, "Barrels" di RipeR, "Horse Rigged(Game Ready)" di abhayexe, "Low-Poly Prison Cage  Free Game Asset" di BuntyS, "Antique Iron Safe" di pixelgrapher, "Blizulki the Steam Engine (WIP)" di TWISTED Y, "Tomahawk" di leha_pu, "Cactus | Pack" di YadroGames, "Cannon" di Lyskilde, "Bell near Udzo Monastery" di Nik, "Leather Book" di Smoggybeard, "Bow and arrows" di alixor22, "Bowie knife" di Redpool, "boxing gloves" di ayumi ikeda, "Low Poly Poker Chips & Cards" di Designed By Jonathan, "Military Canteen" di FrieDev, "Bag of Money" di Glowbox 3D, "Stylized Crates" di David DeTogni, "CC0 - Spyglass" di plaggy, "Skull" di DJMaesen, "Gold Nugget" di rivetech, "Stylized Cowboy Cart" di mRiot, da sketchfab.com, licenza CC BY 4.0, alleggeriti per il gioco.</p>
 ${['base', ...Object.keys(EXP)].map(e => `<details data-e="${e}"><summary>${e === 'base' ? 'Gioco base' : EXP[e].n}</summary><div></div></details>`).join('')}`.replace(/$/, '') + (setTimeout(() => $('modal').querySelectorAll('details').forEach(d => d.ontoggle = () => { const b = d.lastElementChild; if (d.open && !b.innerHTML) b.innerHTML = X(d.dataset.e) || '<p>Nessuna carta in più.</p>'; })), '');
 }
 
@@ -211,7 +211,7 @@ function dustFor(ev, v, gun) {
   else if (k === 'tornado') Fx.tornado(...pos('mid')); else if (/^(prossima|vapore|serbatoio|c_)/.test(k)) Fx.steam(); else if (k === 'fantasma') Fx.ghost(...at); else if (/^(pugno|rissa|sgambetto|frusta|duello)$/.test(k) && ev.to !== undefined) setTimeout(() => Fx.dust(...mid(ev.to), 1.3), 420);
 }
 const shake = p => document.querySelector(`[data-p="${p}"]`)?.classList.add('shake');
-// Solo BANG! e Gatling hanno l'arma 3D. BANG!: il revolver esce dal tiratore, punta e spara. Falso se il 3D non c'e': resta lo sparo semplice
+// Solo BANG! e Gatling hanno un'arma 3D che spara. BANG!: il revolver esce dal tiratore, punta e spara. Falso se il 3D non c'e': resta lo sparo semplice
 function pistol(ev) {
   if (!window.Gun || ev.to === undefined || ev.to === ev.p) return false; const b = mid(ev.to), m = Gun.fire(mid(ev.p), b); if (!m) return false; const T = Gun.HIT, d = Math.hypot(b[0] - m[0], b[1] - m[1]) || 1;
   Snd.play('arma', .5); bullet(m, ev.to, T); Fx.shot(m.map((q, i) => q - (b[i] - m[i]) / d * 46), b, T); setTimeout(() => { Snd.play('spara'); shout('Bang!', '#b3150c', 'low'); }, T - 20); setTimeout(() => shake(ev.to), T + 170); return true;
@@ -221,6 +221,10 @@ function tommy(ev, v) {
   if (!window.Gun) return false; const l = v.ps.filter(p => p.alive && p.id !== ev.p), to = l.map(p => mid(p.id)), T = Gun.burst(mid(ev.p), to, (i, m) => { const b = to[i], d = Math.hypot(b[0] - m[0], b[1] - m[1]) || 1; bullet(m, l[i].id, 0); Fx.shot(m.map((q, j) => q - (b[j] - m[j]) / d * 46), b); setTimeout(() => shake(l[i].id), 170); });
   if (T === false) return false; Snd.play('arma', .5); setTimeout(() => { Snd.card('mitraglia'); shout(ev.big, '#b3150c', 'low'); }, T - 20); return true;
 }
+// oggetto 3D di ogni carta: ce l'ha solo chi ha un modello che c'entra davvero
+const OBJ = {birra:'birra', whisky:'whisky', tequila:'whisky', cicchetto:'whisky', borraccia:'borraccia', fusto:'barile', barile:'barile', giro:'saloon', carovana:'carro', carovana2:'carro', conestoga:'carro', cassaforte:'cassaforte', forziere:'cassaforte', bottega:'cassa', cassa:'cassa', dinamite:'dinamite', bomba:'dinamite', gattabuia:'cella', cavallo:'cavallo', pony:'cavallo', binocolo:'cannocchiale', binodc:'cannocchiale', pugno:'guanto', rissa:'guanto', tomahawk:'tomahawk', freccia:'arco', agguato:'arco', pugnale:'pugnale', knife:'pugnale', bibbia:'libro', cappello:'cappello', sombrero:'sombrero', poker:'carte', assomanica:'carte', sacco:'sacco', taglia:'sacco', campanile:'campana', howitzer:'cannone', cactus:'cactus', fantasma:'teschio', vapore:'treno', prossima:'treno', rapina:'treno'},
+  OBJ_EQ = {bicchierino:'whisky', bottiglia:'whisky', rum:'whisky', corsaoro:'pepita', setaccio:'pepita', stivali:'stivale', union:'treno'};
+const prop = (k, p, to) => !!k && !!window.Gun && Gun.prop(k, mid(p), to === undefined || to === p ? null : mid(to));
 let PT; function poster(html, ms, cls = '') { clearTimeout(PT); $('poster').innerHTML = `<div class="post ${cls}">${html}</div>`; if (ms) PT = setTimeout(() => { $('poster').innerHTML = ''; }, ms); }
 function show(v, ev) {
   const old = V; if (old && old.req && v.req && old.req.n === v.req.n) v.reqAt = old.reqAt; else { sel = []; cur = null; info = ''; v.reqAt = Date.now(); if (old && old.req) modal(); if (D && D.g) D.g.remove(); D = null; $('arrow').setAttribute('hidden', ''); }
@@ -230,15 +234,15 @@ function show(v, ev) {
     case 'turn': $('poster').innerHTML = ''; if (ev.p === v.me) { Snd.play('turno'); shout('Tocca a te!', '#a34a00', 'band'); } else Snd.play('carta', .5); break;
     case 'draw': Snd.play('carta', .8); if (ev.p !== v.me) for (let i = 0; i < Math.min(ev.k, 4); i++) fly(Art.back(), pos('deck'), mid(ev.p), i * 90); break;
     case 'steal': Snd.play('panico', .6); if (ev.p !== v.me) fly(Art.back(), mid(ev.from), mid(ev.p)); break;
-    case 'play': { const k = ev.s || (ev.big ? ev.card.k : null); const gun = ev.big && (k === 'spara' ? pistol(ev) : k === 'mitraglia' && tommy(ev, v)); dustFor(ev, v, gun); gun ? Snd.play('carta', .6) : k ? Snd.card(k) : Snd.play('carta'); fly(Art.card(ev.card), mid(ev.p), ev.big || ev.to === undefined ? pos('pile') : mid(ev.to));
-      if (ev.big && !gun) { shout(ev.big, /spara|mitraglia|duello/.test(ev.s) ? '#b3150c' : '#5a2c0c'); if (ev.to !== undefined && ev.to !== ev.p) { if (GUN.test(ev.s)) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } setTimeout(() => shake(ev.to), 420); } } break; }
+    case 'play': { const k = ev.s || (ev.big ? ev.card.k : null); const gun = ev.big && (k === 'spara' ? pistol(ev) : k === 'mitraglia' && tommy(ev, v)); const ob = !gun && ev.s && prop(OBJ[ev.s], ev.p, ev.to); dustFor(ev, v, gun); gun ? Snd.play('carta', .6) : k ? Snd.card(k) : Snd.play('carta'); fly(Art.card(ev.card), mid(ev.p), ev.big || ev.to === undefined ? pos('pile') : mid(ev.to));
+      if (ev.big && !gun) { shout(ev.big, /spara|mitraglia|duello/.test(ev.s) ? '#b3150c' : '#5a2c0c', ob ? 'low' : ''); if (ev.to !== undefined && ev.to !== ev.p) { if (GUN.test(ev.s)) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } setTimeout(() => shake(ev.to), 420); } } break; }
     case 'shot': { Snd.play('spara'); shout('Bang!', '#b3150c'); if (ev.p !== ev.to) { bullet(ev.p, ev.to); Fx.shot(mid(ev.p), mid(ev.to), 240); } else Fx.impact(...mid(ev.p)); setTimeout(() => shake(ev.to), 420); break; }
     case 'hit': Snd.play(ev.why === 'snake' ? 'serpente' : 'colpito'); shake(ev.p); Fx.hit(...mid(ev.p)); pop(ev.p, '−' + ev.k, '#ff4a3d'); if (ev.p === v.me) { shout('Colpito!', '#b3150c'); $('game').classList.add('hurt'); setTimeout(() => $('game').classList.remove('hurt'), 700); } break;
     case 'heal': Fx.heal(...mid(ev.p)); Snd.play('birra', .5); pop(ev.p, '+1', '#7dff5a'); break;
     case 'miss': Fx.dust(...mid(ev.p), 1.2); Snd.play('schivata'); pop(ev.p, 'Schivato!', '#fff'); break;
     case 'boom': Fx.boom(...mid(ev.p)); Snd.play('esplosione'); shout('Boom!', '#c44700'); document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 700); break;
     case 'gold': Fx.gold(...mid(ev.p)); Snd.play('pepita'); pop(ev.p, '+1 pepita', '#ffd23e'); break;
-    case 'buy': Fx.gold(...mid(ev.p)); Snd.play('monete'); poster(`<div class="evp">${Art.plain('eq_' + ev.k)}<h2>${EQUIP[ev.k].n}</h2><p>${esc(name)}</p></div>`, 1100, 'soft'); break;
+    case 'buy': Fx.gold(...mid(ev.p)); Snd.play('monete'); if (prop(OBJ_EQ[ev.k], ev.p)) shout(EQUIP[ev.k].n, '#5a2c0c', 'low'); else poster(`<div class="evp">${Art.plain('eq_' + ev.k)}<h2>${EQUIP[ev.k].n}</h2><p>${esc(name)}</p></div>`, 1100, 'soft'); break;
     case 'train': Fx.steam(); Snd.play('treno', .8); break; case 'car': Snd.play('treno', .5); fly(Art.card(ev.card), pos('mid'), mid(ev.p)); break;
     case 'jail': Fx.dust(...mid(ev.p), 1.4); Snd.play('prigione'); pop(ev.p, 'In prigione!', '#fff'); break; case 'note': pop(ev.p, ev.x, '#ffe9b0'); break;
     case 'roles': Snd.play('carta'); shout('Ruoli rimescolati!'); if (v.ps[v.me].alive) setTimeout(() => shout(`Ora sei ${ROLES[v.ps[v.me].role].n}`), 1200); break;
@@ -351,7 +355,8 @@ async function join() {
 }
 
 // --- menu
-const options = () => `<label class="sl">Musica<input type="range" id="vm" min="0" max="1" step="0.050" value="${Snd.vol.m}"></label><label class="sl">Effetti<input type="range" id="vs" min="0" max="1" step="0.050" value="${Snd.vol.s}"></label><label class="ck"><input type="checkbox" id="fast" ${opt.fast ? 'checked' : ''}><span>Partite veloci contro i bot</span></label>`;
+const options = () => `<label class="sl">Musica<input type="range" id="vm" min="0" max="1" step="0.050" value="${Snd.vol.m}" style="--v:${Snd.vol.m * 100}%"></label><label class="sl">Effetti<input type="range" id="vs" min="0" max="1" step="0.050" value="${Snd.vol.s}" style="--v:${Snd.vol.s * 100}%"></label><label class="ck"><input type="checkbox" id="fast" ${opt.fast ? 'checked' : ''}><span>Partite veloci contro i bot</span></label>`;
+addEventListener('input', e => { if (e.target.type === 'range') e.target.style.setProperty('--v', e.target.value * 100 + '%'); });
 const bindOpt = () => { $('vm').oninput = e => Snd.set('m', +e.target.value); $('vs').onchange = e => { Snd.set('s', +e.target.value); Snd.play('spara'); }; $('fast').onchange = e => { opt.fast = +e.target.checked; save(); }; };
 function setup(online) {
   const X = opt.exp, max = X.includes('dodge') ? 8 : 7; opt.n = Math.min(opt.n, max);

@@ -1,16 +1,17 @@
 {
- "v": 9,
+ "v": 10,
  "launcher": 1,
- "note": "Armi 3D grandi al centro del tavolo",
+ "note": "Interfaccia in legno, oggetti 3D per le carte, vento e rotolacampo",
  "files": {
-  "index.html": "626beaba804e2401df949f700dffba91c79095f657e13e8fd9d8900cda05b1af",
-  "style.css": "4ba146a9d49826e045f0ec4a942de6dc08a8450aa658ef84d12e74cbf6de7fc5",
+  "index.html": "5d5e5c3f63654121edb444ebe90e8d0af99dab9c6099bb474db28948166aee87",
+  "style.css": "f2eea82c26aeabe3515f2604bc387ac27431deb7d35383592741444bdf713fcb",
   "engine.js": "4b568ca3f0ed063662d923e4dbe4076be3f04be4131683ac13491171168be176",
-  "audio.js": "11a4a671aeff9e05febd085db4e54c9ce09b97c4d32dad95536bfa2ab304b8e3",
-  "fx.js": "473213ac9c0d355ec2a8d5d23ce3fd23132a2ad0d4f64fa98ae52a17bdfc3c43",
+  "audio.js": "0e553777571b4f8b95ec97427556180173758555fb2f9353813d60d18f43732e",
+  "fx.js": "59ea06b58213e1697f81c01b52d5f030a1cfe0455033af490ee9f505f4a8ab0b",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "e50edb577d752c923db8178c36e3c87b13224726858a976600f59d7726d8f386",
-  "pistola.js": "4f23d7ea3893e7a0130140177b7eb8bce4929e56a4b1ad682c09ea06061bf01b",
-  "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa"
+  "ui.js": "c4896fd6021dc0938aaccd64d594866d7fc533ee4fec321368bd242a381f7936",
+  "pistola.js": "429570220243d22bb7c4ddc29cb61eac572e1ca6f5e71949d6bfa19a866abca0",
+  "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa",
+  "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a"
  }
 }

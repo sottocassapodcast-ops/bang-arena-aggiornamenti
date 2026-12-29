@@ -14,6 +14,8 @@ function tick(now) {
     const q = p.d ** k; p.vx *= q; p.vy = p.vy * q + p.g * k; p.x += p.vx * k; p.y += p.vy * k; p.rot += p.vr * k; g.globalAlpha = p.a * (f < .12 ? f / .12 : 1 - (f - .12) / .88);
     if (p.t === 's') { const r = p.r * (1 + p.gr * f); g.drawImage(sprite(p.c), p.x - r, p.y - r, r * 2, r * 2); }
     else if (p.t === 'c') { g.fillStyle = `rgb(${C[p.c]})`; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillRect(-p.r, -p.r * .4, p.r * 2, p.r * .8); g.restore(); }
+    else if (p.t === 'v') { const l = Math.sign(p.vx) * p.r; g.strokeStyle = `rgb(${C[p.c]})`; g.lineWidth = 2.2; g.lineCap = 'round'; g.globalAlpha *= .6; for (const z of [1, .55]) { g.beginPath(); for (let i = 0; i <= 10; i++) { const x = p.x - l * z * i / 10, y = p.y + Math.sin(p.rot + x / 90) * 9; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } }
+    else if (p.t === 'f') { p.y += Math.sin(p.age / 170 + p.r) * 1.3 * k; g.fillStyle = `rgb(${C[p.c]})`; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, Math.sin(p.age / 120 + p.r)); g.beginPath(); g.ellipse(0, 0, p.r, p.r * .38, 0, 0, 6.3); g.fill(); g.restore(); }
     else { g.strokeStyle = `rgb(${C[p.c]})`; g.lineWidth = p.r; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 2.5, p.y - p.vy * 2.5); g.stroke(); }
     return true; });
   g.globalAlpha = 1; if (P.length) raf = requestAnimationFrame(tick); else { raf = 0; g.clearRect(0, 0, W, H); }
@@ -39,12 +41,18 @@ const A = {
   death(x, y) { A.dust(x, y, 2.6); for (let i = 0; i < 16; i++) add('s', x + R(-50, 50), y + R(-10, 30), R(-.5, .5), R(-1.6, -.5), R(16, 34), R(1400, 2400), 'black', {a:.4, wait:i * 30}); },
   trail(x, y) { add('s', x + R(-20, 20), y + R(10, 40), R(-.6, .6), R(-.3, .5), R(7, 13), R(400, 700), 'dust', {a:.5}); },
   ember() { add('s', R(0, W), H + 8, R(-.5, .5), R(-2.6, -1.1), R(1.8, 4.5), R(3500, 6500), Math.random() < .6 ? 'fire' : 'hot', {d:1, gr:-.4, a:.9}); },
-  wind() { const y = R(H * .2, H * .7); for (let i = 0; i < 9; i++) add('s', -40 - i * 26, y + R(-30, 30), R(6, 9), R(-.3, .3), R(16, 36), R(2600, 3800), 'dust', {d:.998, a:.3, gr:1}); }
+  // raffica: lunghi fili d'aria, sabbia bassa, pagliuzze e foglie che volano nel verso d (1 verso destra, -1 verso sinistra)
+  wind(d = 1, s = 1) { const X = d > 0 ? -60 : W + 60, k = Math.min(1, W / 1100); for (let i = 0; i < 15 * s; i++) add('v', X - d * R(0, 260), R(H * .06, H * .9), d * R(13, 22) * (.5 + k * .5), R(-.25, .25), R(110, 290) * (.5 + k * .5), R(1500, 2300), 'foam', {d:1, a:R(.55, 1), wait:R(0, 2100)});
+    for (let i = 0; i < 26 * s; i++) add('s', X - d * R(0, 200), R(H * .24, H * .84), d * R(6, 12), R(-.35, .3), R(14, 40), R(2200, 3400), i % 4 ? 'dust' : 'dark', {d:.999, a:R(.24, .46), gr:1.1, wait:R(0, 2200)}); for (let i = 0; i < 24 * s; i++) add('k', X, R(H * .2, H * .9), d * R(10, 19), R(-.5, .5), 1.2, R(1300, 2100), 'dust', {d:1, a:.5, wait:R(0, 2300)});
+    for (let i = 0; i < 13 * s; i++) add('f', X, R(H * .1, H * .8), d * R(4.5, 9.5), R(-.8, .8), R(3.5, 7), R(2800, 4200), i % 3 ? 'dark' : 'gold', {d:1, a:.9, wait:R(0, 2200)}); },
+  puff(x, y, s = 1) { for (let i = 0; i < 4 + 7 * s; i++) add('s', x + R(-10, 10), y, R(-2.2, 2.2) * s, R(-.9, -.1), R(6, 13) * (.6 + s * .6), R(450, 900), i % 3 ? 'dust' : 'dark', {a:.6}); for (let i = 0; i < 4 * s; i++) add('f', x, y, R(-2, 2), R(-2.6, -.8), R(2, 3.6), R(600, 1000), 'dark', {g:.09, d:.985, a:.9}); }
 };
 window.Fx = new Proxy({}, {get:(_, k) => (...a) => { if (!calm.matches && !document.hidden && A[k]) A[k](...a); }});
 window.FxState = () => P.length;
 addEventListener('resize', size); size();
 setInterval(() => { if (!document.getElementById('home').hidden) Fx.ember(); }, 260);
-// un colpo di vento ogni tanto, e una palla di fieno che rotola
-setInterval(() => { if (document.getElementById('game').hidden || calm.matches || document.hidden) return; Fx.wind(); if (Math.random() < .5) { const w = document.getElementById('weed'); w.classList.remove('go'); void w.offsetWidth; w.style.top = R(38, 62) + '%'; w.classList.add('go'); } }, 9000);
+// il vento: raffiche a intervalli e versi diversi, che piegano il tavolo, si sentono e spesso portano il rotolacampo
+let side = Math.random() < .5 ? 1 : -1;
+function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || calm.matches || document.hidden) return; side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
+window.Vento = gust; (function next() { setTimeout(() => { gust(); next(); }, R(8000, 17000)); })();
 })();

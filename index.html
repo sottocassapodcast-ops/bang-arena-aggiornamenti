@@ -26,7 +26,6 @@
 </main>
 <main id="game" hidden>
   <div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-  <i id="weed" aria-hidden="true"><svg viewBox="0 0 60 60" fill="none" stroke="#7a4d1e" stroke-width="2"><circle cx="30" cy="30" r="25"/><path d="M8 20Q30 60 52 18M6 36Q32 -8 54 38M18 8Q-4 40 40 53M42 8Q66 38 20 54M12 14Q50 20 46 50M48 14Q8 24 15 48M30 5Q14 30 32 55M30 5Q48 30 28 55" stroke="#a06c30"/></svg></i>
   <div id="seats"></div><div id="mid"><div id="fit"></div></div><div id="ask"></div><div id="me"></div>
   <div id="side"><button id="end" class="btn go">Fine turno</button><div id="bar">
     <button id="blog" aria-label="Cronaca"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
@@ -41,7 +40,7 @@
 <div id="chat" hidden><div id="chatp"><div id="emos"></div><form id="chatf"><input id="chatin" maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" placeholder="Scrivi al tavolo"><button class="btn blue">Invia</button></form></div><button id="bchat" aria-label="Chat ed emote"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5"/></svg><span>Chat</span></button></div>
 <div id="modal"></div>
 <div id="poster" aria-live="assertive"></div>
-<script src="ritagli.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="fx.js"></script><script src="net.js"></script><script src="ui.js"></script><script src="armi.js" defer></script><script src="pistola.js" defer></script>
+<script src="ritagli.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="fx.js"></script><script src="net.js"></script><script src="ui.js"></script><script src="armi.js" defer></script><script src="oggetti.js" defer></script><script src="pistola.js" defer></script>
 <script>
 // mai fermi sul nero: se mancano file lo dice, se l'inizio si blocca apre comunque il menu
 (() => { const h = document.getElementById('home'), via = () => h.classList.remove('intro');
