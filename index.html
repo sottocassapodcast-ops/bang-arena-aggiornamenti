@@ -42,5 +42,12 @@
 <div id="modal"></div>
 <div id="poster" aria-live="assertive"></div>
 <script src="ritagli.js"></script><script src="data.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="fx.js"></script><script src="net.js"></script><script src="ui.js"></script>
+<script>
+// mai fermi sul nero: se mancano file lo dice, se l'inizio si blocca apre comunque il menu
+(() => { const h = document.getElementById('home'), via = () => h.classList.remove('intro');
+  if (window.BangData && window.Snd && window.Fx && window.Net && document.querySelector('#home button')) return void setTimeout(via, 7000);
+  via(); const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;gap:12px;padding:24px;text-align:center;background:#1a0b04;color:#fff3cf;font:20px/1.5 system-ui,sans-serif';
+  d.innerHTML = '<b style="font-size:28px">Mancano dei file del gioco</b><span>Estrai tutto lo zip completo in una cartella e apri BangArena.exe da lì.</span>'; document.body.append(d); })();
+</script>
 </body>
 </html>
