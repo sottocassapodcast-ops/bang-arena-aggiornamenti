@@ -1,17 +1,18 @@
 {
- "v": 10,
+ "v": 11,
  "launcher": 1,
- "note": "Interfaccia in legno, oggetti 3D per le carte, vento e rotolacampo",
+ "note": "L'ubriacone del saloon, tocco sulle carte piu' sicuro",
  "files": {
-  "index.html": "5d5e5c3f63654121edb444ebe90e8d0af99dab9c6099bb474db28948166aee87",
-  "style.css": "f2eea82c26aeabe3515f2604bc387ac27431deb7d35383592741444bdf713fcb",
+  "index.html": "37fad152936e6e5dacb627189d34a3492f9e10942f402b2677f76abb226d1dc2",
+  "style.css": "271889fd72162fe0773f8e0202f07cfb690ba4f1bc7483a8a9625e9ca7abd8d9",
   "engine.js": "4b568ca3f0ed063662d923e4dbe4076be3f04be4131683ac13491171168be176",
   "audio.js": "0e553777571b4f8b95ec97427556180173758555fb2f9353813d60d18f43732e",
   "fx.js": "59ea06b58213e1697f81c01b52d5f030a1cfe0455033af490ee9f505f4a8ab0b",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "c4896fd6021dc0938aaccd64d594866d7fc533ee4fec321368bd242a381f7936",
-  "pistola.js": "429570220243d22bb7c4ddc29cb61eac572e1ca6f5e71949d6bfa19a866abca0",
+  "ui.js": "3156f9cc8186d15f67fda35d32cddca7c2074e6259df9bbbb57807654ecb4bcc",
+  "pistola.js": "4c0605547c089dfc21bfa1df9db4fefcad1c1e08854e11a6cbcc54d086f1a0c3",
   "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa",
-  "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a"
+  "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a",
+  "saloon.js": "81ed38ae8ffefbdfa52b5cd64b972aac086e017fc0f128b231bb547316ac16c7"
  }
 }
