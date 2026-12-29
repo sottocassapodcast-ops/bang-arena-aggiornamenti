@@ -303,7 +303,7 @@ function oops(e) { console.error(e); goHome('Qualcosa si è rotto e la partita s
 const msg = t => { const e = $('msg'); if (e) e.textContent = t; }, WHY = {perm:'Chi ha condiviso il gioco ti ha dato solo la visione: puoi entrare in una stanza, non crearla.', noroom:'Il collegamento di Claude non risponde. Controlla di aver fatto l’accesso e che il gioco sia stato condiviso con te per nome.'}, why = (e, t) => msg(WHY[e && e.type] || t);
 const expNames = l => l.length ? 'Espansioni: ' + l.map(k => EXP[k].n).join(', ') : 'Gioco base, senza espansioni';
 function lobby(code, names, n, host, exp) { screen('lobby'); $('code').textContent = code; $('start').hidden = !host; if (!host) $('llink').hidden = true; $('lexp').textContent = expNames(exp || []);
-  $('lmsg').textContent = host ? (Net.mode === 'exe' ? 'Gli amici sulla tua stessa rete aprono il link qui sotto, anche dal telefono.' : 'Dai questo codice agli amici.') + ' I posti vuoti li prendono i bot. Tieni aperta questa pagina: se la chiudi la partita finisce.' : 'Sei dentro. Aspetta che chi ha creato la stanza dia il via.';
+  $('lmsg').textContent = host ? (Net.mode === 'exe' ? 'Gli amici sulla tua stessa rete aprono il link qui sotto, anche dal telefono.' : Net.mode === 'peer' ? 'Manda il link qui sotto agli amici: si gioca anche dal telefono, da qualsiasi casa.' : 'Dai questo codice agli amici.') + ' I posti vuoti li prendono i bot. Tieni aperta questa pagina: se la chiudi la partita finisce.' : 'Sei dentro. Aspetta che chi ha creato la stanza dia il via.';
   $('who').innerHTML = Array.from({length:n}, (_, i) => `<li>${names[i] ? esc(names[i]) : '<i>Posto libero (bot)</i>'}</li>`).join(''); }
 // --- chat ed emote: passano da chi ospita, non si salvano e spariscono dopo 5 secondi
 const EMO = ['🤠', '😂', '😡', '😱', '😭', '👏', '🍺', '🤫'], CHAT_MS = 5000; let talk = null, chatT = 0;
@@ -339,7 +339,7 @@ async function host() {
       } else if (me && 'a' in m) { if (me.got) me.got(m.n, m.a); } else if (me && ('say' in m || 'emo' in m)) { if (Date.now() - (me.said || 0) > 500) { me.said = Date.now(); spread(me, m); } } });
     c.on('close', () => { if (!seats && me && me.conn === c) { guests.splice(guests.indexOf(me), 1); list(); } }); });
   const go = () => { seats = withBots([{name}, ...guests.map(g => ({name:g.name, net:g}))], n); quit = {stop}; hostGame(seats, seedNew(), null, go, exp).catch(oops); };
-  quit = {stop}; $('start').onclick = go; msg(''); list(); setTalk(m => spread(null, m)); if (Net.mode === 'exe') link(peer.link || {});
+  quit = {stop}; $('start').onclick = go; msg(''); list(); setTalk(m => spread(null, m)); if (Net.mode === 'exe') link(peer.link || {}); if (Net.mode === 'peer') link({link:location.href.split('#')[0] + '#' + $('code').textContent});
 }
 async function join() {
   const code = $('codein').value.trim().toUpperCase(); if (code.length !== 5) return msg('Il codice ha 5 lettere.');
@@ -368,7 +368,7 @@ function setup(online) {
   <div class="exps">${Object.keys(EXP).map(k => `<button data-e="${k}" class="${X.includes(k) ? 'on' : ''}" aria-pressed="${X.includes(k)}">${Art.im({dodge:'a_howitzer', noon:'a_ev_mezzogiorno', fist:'a_ev_pugnodi', wild:'a_ev_wildwest', gold:'a_eq_setaccio', shadow:'a_fantasma', valley:'a_bandidos', armed:'a_bandoliera', train:'a_vapore', legends:'a_L_macigno', wanted:'a_claus'}[k])}<span><b>${EXP[k].n}</b><small>${EXP[k].d}</small></span></button>`).join('')}</div>
   ${X.length > 5 ? '<p>Con tante espansioni insieme il tavolo si riempie: consiglio 2 o 3 alla volta.</p>' : ''}<p id="msg" role="status"></p><div class="row"><button class="btn go" data-go>${online ? 'Apri la stanza' : 'Inizia la partita'}</button><button class="btn" data-m="${online ? 'multi' : 'modes'}">Indietro</button></div></div>`;
 }
-const invite = Net.mode === 'exe' && /^#[A-Za-z]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : ''; let page = '';
+const invite = Net.mode !== 'claude' && /^#[A-Za-z]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : ''; let page = '';
 // "Metti sul desktop": dentro Claude installa il gioco come app
 async function deskBtn() {
   const E = window.BANG_EXE, show = (t, f) => { const b = $('desk'); if (!b) return; b.hidden = false; b.disabled = false; b.textContent = t; b.onclick = () => { Snd.play('arma', .5); f(b); }; };
