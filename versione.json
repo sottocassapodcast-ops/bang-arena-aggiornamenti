@@ -1,14 +1,14 @@
 {
- "v": 1,
+ "v": 2,
  "launcher": 1,
- "note": "Prima versione con aggiornamenti automatici",
+ "note": "Inizio nuovo: schermo nero, spari e subito il menu",
  "files": {
-  "index.html": "d5a785d8279780dfb4b168f83d1c5c98246734fe54190b2153a2064b60bbde97",
-  "style.css": "be2949168b5603081fdc7eff13ec4bacf4bf06cc552abc7dab96c34018b66807",
+  "index.html": "4eeaed124dd144161ec9907dc9e939deeae6ac361a3f8ca7b75aca96ffecbc9c",
+  "style.css": "46d186a32e0aa56e8866b729e73a7185dbdf5a39dc0a1b6654a535b8bc4553bf",
   "engine.js": "006883fa0a7b4df3f9da8e5f19daa97f54001f06041edf6a1b0ea7ae6e1cedd6",
-  "audio.js": "991c3bdc4d1556120d9c77bff696b38c5c130d3fc34bf696a2d35a1c17e75d8f",
+  "audio.js": "11a4a671aeff9e05febd085db4e54c9ce09b97c4d32dad95536bfa2ab304b8e3",
   "fx.js": "473213ac9c0d355ec2a8d5d23ce3fd23132a2ad0d4f64fa98ae52a17bdfc3c43",
   "net.js": "c93f278880ecdefb714a36475ca2717e359656d09a27caf545c4ea22cf373087",
-  "ui.js": "8eb85cb4f5418ce9f74635273af5a8cb378f9a6de2bd2daca8531171c0ea6795"
+  "ui.js": "610d17c7d5b71eeafd5c0cd8d19d1ca3897e22efede94fb1823040ff5367803e"
  }
 }

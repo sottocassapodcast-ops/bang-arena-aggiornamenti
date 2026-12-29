@@ -29,5 +29,7 @@ function wake() {
 }
 addEventListener('pointerdown', wake); addEventListener('pointerup', wake); addEventListener('keydown', wake);
 addEventListener('visibilitychange', () => { if (!ready) return; if (document.hidden) el.pause(); else if (vol.m) el.play().catch(() => {}); });
+// dove il browser lo permette (per esempio nel programma) l'audio parte senza aspettare un tocco
+try { const t = new AudioContext(); if (t.state === 'running') wake(); t.close(); } catch {}
 window.Snd = {play, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
 })();
