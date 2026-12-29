@@ -458,7 +458,7 @@ Ci sono armi, alcol e umorismo grossolano, in stile fumetto. Sotto i 14 anni gio
 Lampi e luci intermittenti:=Flashes and flickering lights:
 se soffri di epilessia fotosensibile, evita di giocare.=if you suffer from photosensitive epilepsy, please don't play.
 I tuoi dati=Your data
-Niente registrazione, niente cookie, niente statistiche. Nome, opzioni e partita in corso restano sul tuo dispositivo. ◊ Gli altri vedono il nome che scrivi: usa un soprannome e non scrivere dati personali.=No sign-up, no cookies, no statistics. Name, options and the current game stay on your device. ◊1 Others see the name you type: use a nickname and don't write personal data.
+Niente registrazione, niente pubblicità, niente statistiche. Sul sito un solo cookie ricorda che hai messo la password. Nome, opzioni e partita in corso restano sul tuo dispositivo. ◊ Gli altri vedono il nome che scrivi: usa un soprannome e non scrivere dati personali.=No sign-up, no ads, no statistics. On the website a single cookie remembers that you entered the password. Name, options and the current game stay on your device. ◊1 Others see the name you type: use a nickname and don't write personal data.
 Online, nome, mosse e chat passano cifrati dal cloud di Claude fino a chi ospita la stanza.=Online, your name, moves and chat travel encrypted through Claude's cloud to the room's host.
 Online, nome, mosse e chat passano da Cloudflare, che per farlo vede il tuo indirizzo IP, e arrivano a chi ospita la stanza: il gioco non li salva.=Online, your name, moves and chat go through Cloudflare, which sees your IP address to do so, and reach the room's host: the game doesn't save them.
 Online, nome, mosse e chat passano da Cloudflare, che per farlo vede il tuo indirizzo IP, e arrivano a chi ospita la stanza: il gioco non li salva. All’avvio il programma scarica gli aggiornamenti da GitHub, che vede il tuo indirizzo IP.=Online, your name, moves and chat go through Cloudflare, which sees your IP address to do so, and reach the room's host: the game doesn't save them. When it starts, the program downloads updates from GitHub, which sees your IP address.
@@ -527,6 +527,16 @@ Accanto al tavolo passa un treno. Avanza di stazione in stazione e, quando arriv
 Si usano solo i 16 personaggi del gioco base, ma ognuno ha un secondo lato: la Leggenda. Ci arrivi compiendo Imprese.=Only the 16 base-game characters are used, but each has a second side: the Legend. You get there by achieving Feats.
 5 personaggi speciali. I suoi 2 eventi entrano solo se giochi anche Mezzogiorno di Fuoco o Per un Pugno di Carte.=5 special characters. Its 2 events are used only if you also play High Noon or A Fistful of Cards.
 Cosa cambiano?=What do they change?
+Versione ◊=Version ◊1
+Nuova versione disponibile!=A new version is out!
+Chiudi il gioco, aspetta dieci secondi e riaprilo: si aggiorna da solo.=Close the game, wait ten seconds and open it again: it updates by itself.
+Tocca Aggiorna ora: la pagina si ricarica con la versione nuova.=Tap Update now: the page reloads with the new version.
+Per giocare online conviene avere tutti la stessa versione.=To play online it is best if everyone has the same version.
+Chiudi il gioco=Close the game
+Aggiorna ora=Update now
+Più tardi=Later
+Ora chiudi la finestra=Now close the window
+Aspetta dieci secondi e riapri BANG!: si aggiorna da solo.=Wait ten seconds and open BANG! again: it updates by itself.
 Le espansioni=The expansions
 Ognuna aggiunge carte, personaggi o regole. Si possono unire, ma per cominciare ne basta una.=Each one adds cards, characters or rules. They can be combined, but one is enough to start.
 Tutte le carte, espansione per espansione=All the cards, expansion by expansion
@@ -568,7 +578,13 @@ Scrivi al tavolo=Write to the table
 Invia=Send
 Chat ed emote=Chat and emotes
 Carte in mano=Cards in hand
-Distanza da te=Distance from you
+Vedi questo giocatore a distanza ◊=You see this player at distance ◊1
+Vedi tutti a distanza ◊=You see everyone at distance ◊1
+Tutti ti vedono a distanza ◊=Everyone sees you at distance ◊1
+Ti vede a distanza ◊=They see you at distance ◊1
+A che distanza vedi un giocatore: gli spari se il tuo tiro ci arriva.=The distance at which you see a player: you can shoot them if your range reaches it.
+A che distanza ti vede: ti spara se il suo tiro ci arriva.=The distance at which they see you: they can shoot you if their range reaches it.
+Le due distanze possono essere diverse: carte come Mirino e Mustang, e alcuni personaggi, le cambiano.=The two distances can differ: cards like Scope and Mustang, and some characters, change them.
 `;
 const EN = new Map(), RX = [], bare = s => s.replace(/◊/g, '').length;
 const rx = s => new RegExp('^' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/◊/g, '([^]+?)') + '$');
@@ -592,7 +608,7 @@ const was = new WeakMap(), AT = ['title', 'aria-label', 'placeholder', 'alt'], S
 function text(n) { const o = was.get(n); if (o && o[1] === n.data) return; if (!n.data.trim() || !n.parentElement || n.parentElement.closest(SKIP)) return; const t = tr(n.data); was.set(n, [n.data, t]); if (t !== n.data) n.data = t; }
 function attr(e) { for (const a of AT) { const v = e.getAttribute(a); if (!v) continue; const o = was.get(e) || {}; if (o[a] && o[a][1] === v) continue; const t = tr(v); o[a] = [v, t]; was.set(e, o); if (t !== v) e.setAttribute(a, t); } if (e.localName === 'img') pic(e); }
 // le carte stampate: la versione inglese, se c'è
-function pic(e) { const s = e.getAttribute('src'), m = /^img\/([\w-]+)\.webp$/.exec(s || ''); if (!m || imgs.has(m[1]) || !(window.CarteEn && CarteEn[' img'] || []).includes(m[1])) return; const o = was.get(e) || {}; o.src = [s, 'img/en/' + m[1] + '.webp']; was.set(e, o); e.onerror = () => { e.onerror = null; imgs.add(m[1]); e.src = s; }; e.src = o.src[1]; }
+function pic(e) { const s = e.getAttribute('src'), m = /^img\/([\w-]+)\.webp$/.exec(s || ''); if (!m || imgs.has(m[1]) || !(window.CarteEn && CarteEn[' img'] || []).includes(m[1])) return; const o = was.get(e) || {}; o.src = [s, (window.CarteEnImg || {})[m[1]] || 'img/en/' + m[1] + '.webp']; was.set(e, o); e.onerror = () => { e.onerror = null; imgs.add(m[1]); e.src = s; }; e.src = o.src[1]; }
 function walk(r) { if (r.nodeType === 3) return text(r); if (r.nodeType !== 1 && r.nodeType !== 9) return; if (r.nodeType === 1) attr(r); const w = document.createTreeWalker(r, 5); while (w.nextNode()) w.currentNode.nodeType === 3 ? text(w.currentNode) : attr(w.currentNode); }
 function back() { const w = document.createTreeWalker(document.documentElement, 5); while (w.nextNode()) { const n = w.currentNode, o = was.get(n); if (!o) continue; if (n.nodeType === 3) { if (o[1] === n.data) n.data = o[0]; } else for (const a in o) if (n.getAttribute(a) === o[a][1]) n.setAttribute(a, o[a][0]); was.delete(n); } }
 const seen = l => { for (const m of l) m.type === 'childList' ? m.addedNodes.forEach(n => n.isConnected && walk(n)) : m.type === 'characterData' ? text(m.target) : attr(m.target); };

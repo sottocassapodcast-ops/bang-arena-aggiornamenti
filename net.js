@@ -69,6 +69,8 @@ const exeJoin = async code => { let w; return {stop() { if (w) w.close(); }, con
 
 // --- centralino su internet: stesso codice dal sito, dal telefono e dal programma
 const SITE = window.BANG_SITO || (mode === 'web' && location.protocol === 'https:' ? location.origin + '/' : 'https://bang.saloon-arena.workers.dev/'), hub = q => new WebSocket(SITE.replace(/^http/, 'ws') + 'ws?' + q);
+// l'ultima versione uscita (0 se non si sa): la dice il centralino, sia al sito sia al programma
+const latest = () => new Promise(ok => { if (mode === 'claude' || E && !E.key || mode === 'web' && location.protocol !== 'https:' && !window.BANG_SITO) return ok(0); let w; const T = setTimeout(() => { ok(0); try { w.close(); } catch {} }, 8000), end = v => { clearTimeout(T); ok(v); }; try { w = new WebSocket(SITE.replace(/^http/, 'ws') + 'novita'); w.onmessage = m => { try { end(+JSON.parse(m.data).v || 0); } catch { end(0); } }; w.onclose = w.onerror = () => end(0); } catch { end(0); } });
 // una linea caduta in silenzio si riconosce perche' non risponde piu' al ping
 const alive = w => { let ok = true; const T = setInterval(() => { if (w.readyState > 1) return clearInterval(T); if (w.readyState !== 1) return; if (!ok) { clearInterval(T); w.close(); w.onclose && w.onclose({code:1006}); w.onclose = null; return; } ok = false; w.send('ping'); }, 12000); return {pong:d => { ok = true; return d === 'pong'; }, stop:() => clearInterval(T)}; };
 function webHost(code) { return new Promise((ok, no) => {
@@ -87,6 +89,6 @@ const webJoin = async code => { let w; return {patient:true, stop() { if (w) w.c
 // il programma ospita su internet; se il centralino non risponde resta la rete di casa
 const pcHost = code => webHost(code).catch(() => exeHost(code).then(r => { r.lan = true; return r; }));
 
-window.Net = {mode, guest:!!E && !E.key, host:{claude:claudeHost, exe:pcHost, web:webHost}[mode], join:{claude:claudeJoin, exe:E && !E.key ? exeJoin : webJoin, web:webJoin}[mode],
+window.Net = {mode, latest, guest:!!E && !E.key, host:{claude:claudeHost, exe:pcHost, web:webHost}[mode], join:{claude:claudeJoin, exe:E && !E.key ? exeJoin : webJoin, web:webJoin}[mode],
   desk:mode === 'claude' && window.claude && claude.use ? claude.use('desktop').catch(() => null) : Promise.resolve(null)};
 })();

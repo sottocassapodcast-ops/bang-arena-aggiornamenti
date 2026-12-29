@@ -86,9 +86,12 @@ class Game {
   has(p, k) { return p.table.some(c => c.k === k); }
   dist(a, b) {
     if (this.bell === a.id || this.L(a, 'lince')) return 1;
-    const l = this.alive, d = Math.abs(l.indexOf(a) - l.indexOf(b)), amb = this.ev('agguati'), N = (p, ...k) => k.reduce((s, x) => s + !!this.on(p, x), 0);
-    return Math.max(1, (amb ? 1 : Math.min(d, l.length - d)) + N(b, 'cavallo', 'riparo', 'c_observation') + N(a, 'c_lumber') - N(a, 'binocolo', 'binodc', 'c_observation') + (amb ? 0 : this.ab(b, 'ombra') - this.ab(a, 'lince')));
+    const l = this.alive, d = Math.abs(l.indexOf(a) - l.indexOf(b)), amb = this.ev('agguati');
+    return Math.max(1, (amb ? 1 : Math.min(d, l.length - d)) + this.far(b) + this.near(a));
   }
+  // quanto cambia la distanza: near = a cui p vede gli altri, far = a cui gli altri vedono p
+  near(p) { const N = k => +!!this.on(p, k); return N('c_lumber') - N('binocolo') - N('binodc') - N('c_observation') - (this.ev('agguati') ? 0 : this.ab(p, 'lince')); }
+  far(p) { const N = k => +!!this.on(p, k); return N('cavallo') + N('riparo') + N('c_observation') + (this.ev('agguati') ? 0 : +this.ab(p, 'ombra')); }
   range(p) { const w = this.weapon(p); return w ? W(w) : 1; }
   // --- carte
   top() { if (this.mine && this.pile.length) return this.pile.pop();
@@ -777,9 +780,9 @@ class Game {
     const over = !!this.winner, me = this.ps[i], open = this.ev('sacagaway') || over;
     return {me:i, turn:this.turn, tn:this.tn, waiting:this.waiting, req:this.waiting === i ? this.req : null, deck:this.deck.length, exp:[...this.exp], seats:this.seats.slice(), solo:this.solo,
       pile:this.pile.slice(-5), centre:this.centre, lines:this.lines.slice(-30), over:this.winner || null, event:this.event, wws:this.wws, left:this.events.length, shop:this.shop && this.shop.map(e => ({...e, c:this.waiting === i ? this.price(me, e) : EQUIP[e.k].c})),
-      train:this.train ? {...this.train, st:this.train.st.slice(), cars:this.train.cars.slice()} : null, feats:this.feats ? this.feats.map(f => ({k:f.k, by:{...f.by}})) : null, range:me.alive ? this.range(me) : 0,
+      train:this.train ? {...this.train, st:this.train.st.slice(), cars:this.train.cars.slice()} : null, feats:this.feats ? this.feats.map(f => ({k:f.k, by:{...f.by}})) : null, range:me.alive ? this.range(me) : 0, near:me.alive ? this.near(me) : 0, far:me.alive ? this.far(me) : 0,
       ps:this.ps.map(p => ({id:p.id, name:p.name, bot:p.bot, ch:p.ch, hp:p.hp, max:p.max, alive:p.alive, ghost:p.ghost || null, n:p.hand.length, table:p.table.map(c => ({...c})), eq:p.eq.slice(), gold:p.gold, chg:p.chg, fame:p.fame, leg:!!p.leg, grey:p.grey || null, copy:p.copy || null, ch2:p.id === i ? p.ch2 : null,
-        hand:p.id === i || open ? p.hand.slice() : null, role:p.id === i || p.known || over ? p.role : null, team:p.team || null, won:over && this.won(p), dist:p.id !== i && p.alive && me.alive ? this.dist(me, p) : null}))};
+        hand:p.id === i || open ? p.hand.slice() : null, role:p.id === i || p.known || over ? p.role : null, team:p.team || null, won:over && this.won(p), dist:p.id !== i && p.alive && me.alive ? this.dist(me, p) : null, back:p.id !== i && p.alive && me.alive ? this.dist(p, me) : null}))};
   }
 }
 
