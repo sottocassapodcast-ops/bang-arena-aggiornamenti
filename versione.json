@@ -1,20 +1,21 @@
 {
- "v": 19,
+ "v": 20,
  "launcher": 1,
- "note": "Niente pi\u00f9 frecce negli attacchi a tutti, nuova tavola per le azioni, bot pi\u00f9 lenti, ruoli che non si ripetono a raffica, Bavaglio adattato al gioco, Crea partita a fine gioco",
+ "note": "Squillo di tromba quando tocca a te, bottega dell'oro pi\u00f9 chiara, bot pi\u00f9 furbi, oggetti del saloon da colpire, inviti che portano dritto nella stanza",
  "files": {
-  "index.html": "24eef835b6a7976bfaf07ef59fa212efb0a874cda48d352dae1d06379028e0aa",
-  "style.css": "0f3e246791492b425267294afa16a1f47c2c8af89f8ff4e2bc86ae0e010de382",
-  "engine.js": "2e8bc2fe926cbb3e562110d6742cb38c3320a7bff1dbc9ffdf3e69526ec5e548",
-  "audio.js": "12bd03d38376aedf46441e9147249f8d47412e39ca65ff1a6c1c70551834c0c8",
-  "fx.js": "871554c79bfd304ef425f30dc95df55282a15c7c8cbac1e3fa51c306b9c61636",
+  "index.html": "3f7eaacd8be2869e8a857651e52a0344b8bd607f9bccaccac7b1b66880b3fb8c",
+  "style.css": "0a1a0c7bda2c7a07e5be5978ab12fa70966ed1b1256294c4ffcb06b319450d69",
+  "engine.js": "0fb9bdc3b5328d180af9a05536b4d540e0b3d0940e6f4018975e1ec153fb53ef",
+  "audio.js": "7d5d647d3fc44549977d4d9408210088065a177676f8ddd9c8803984d3941364",
+  "fx.js": "702518084864c5c932f3f12f72364bad72e627404133eec4bb353418b7c8b3c7",
   "net.js": "7a01b286aea32aa55de43d182a15d19aed47079ca4c176d9cf1a4efd7a7a0140",
-  "lingua.js": "52425a13ddf8024603ddd691b8236adfbee5c63b220263eda69d3cb27136030c",
-  "ui.js": "96c9704b1a3ba5280e9c68b5423676e9dba17a5a3f18fcf388593f2e2f1aed61",
-  "pistola.js": "6b5259b8b4ccdd9e73094fb949baee5d3182d81bec0383c7afaa131b37c54b0b",
+  "lingua.js": "d5af2756d4effc603df893481c3a56a680a0e797749add087062eeeee160c7b2",
+  "ui.js": "7c0077c4c85b607190d83273e0bf9df44ec8ff8926f38dcb41cb1ca6cf3e3acd",
+  "pistola.js": "01b3ad7de6a7829a30d46d0218b71bc675d0acd2bb771724459988525f4185d6",
   "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa",
   "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a",
   "saloon.js": "81ed38ae8ffefbdfa52b5cd64b972aac086e017fc0f128b231bb547316ac16c7",
-  "cavallo.js": "296a3b2fca7ae56a58492ab80bdd504e5eead067f0ae2057bbae9472a31cb6d6"
+  "cavallo.js": "296a3b2fca7ae56a58492ab80bdd504e5eead067f0ae2057bbae9472a31cb6d6",
+  "tocca.js": "8aa9b1dbdb815ecd331b6a915677fc1f46ad8cc110d8a339bc43585cb68fd620"
  }
 }

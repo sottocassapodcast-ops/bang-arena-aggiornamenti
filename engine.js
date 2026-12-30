@@ -14,6 +14,7 @@ const MISS = ['schivata', 'schiva', 'ritorno', 'giu', 'cactus', 'pelo'], GMISS =
 const FX = {spara:'r', scippo:'1p', sgambetto:'ap', duello:'a', pugno:'1', ragtime:'ap', springfield:'a', tequila:'w', sventagliata:'r', tomahawk:'2', colpo:'r', flintlock:'r', freccia:'a', squaw:'at', knife:'r', rapina:'rt', mira:'r',
   cancan:'ap', conestoga:'ap', derringer:'1', caccia:'a', pepperbox:'r', pugnale:'1', frusta:'at', grimaldello:'ah', c_passenger:'ap', bicchierino:'w'};
 const LIMIT = ['spara', 'sventagliata', 'knife', 'rapina', 'mira'], COST = ['ragtime', 'rissa', 'springfield', 'tequila', 'whisky'];
+const PESI = ['gattabuia', 'dinamite', 'serpente', 'bomba', 'taglia', 'c_lumber']; // carte che pesano su chi le ha davanti
 const HOSTILE = new Set('spara scippo sgambetto duello pugno ragtime springfield sventagliata tomahawk colpo flintlock freccia squaw knife rapina mira cancan conestoga derringer caccia pepperbox pugnale frusta grimaldello c_passenger gattabuia serpente bomba c_lumber'.split(' '));
 
 // quanto è credibile che un ruolo faccia del male, o del bene, a un altro
@@ -250,17 +251,33 @@ class Game {
     for (const i of hid) out[i] = {vice:0, fuori:0, rinnegato:0};
     // il principiante ricorda poco e capisce solo i gesti evidenti
     let acts = this.acts.filter(x => !(x.a in seen)); if (!lv) acts = acts.filter(x => x.q in seen && x.q !== p.id).slice(-4);
-    const pow = [.5, .8, 1][lv]; let tot = 0;
+    const pow = [.5, 1, 1][lv]; let tot = 0;
     const go = i => {
-      if (i === hid.length) { let w = 1; for (const x of acts) { let l = (x.k > 0 ? HARM : HELP)[seen[x.a]][seen[x.q]]; if (lv > 1 && x.far && seen[x.a] === 'fuori') l *= .55; w *= l ** (pow * (lv > 1 && x.back ? .5 : 1)); } tot += w; for (const h of hid) out[h][seen[h]] += w; return; }
+      if (i === hid.length) { let w = 1; for (const x of acts) { let l = (x.k > 0 ? HARM : HELP)[seen[x.a]][seen[x.q]]; if (lv && x.far && seen[x.a] === 'fuori') l *= .55; w *= l ** (pow * (lv && x.back ? .5 : 1)); } tot += w; for (const h of hid) out[h][seen[h]] += w; return; }
       for (const r in left) if (left[r] > 0) { left[r]--; seen[hid[i]] = r; go(i + 1); left[r]++; }
       delete seen[hid[i]];
     };
     go(0); for (const h of hid) for (const r in left) out[h][r] /= tot || 1;
     this.idea.set(key, out); return out;
   }
+  // quanto vale una carta per chi la tiene: una Birra in due, un'arma più corta o un doppione non servono
+  val(p, c) {
+    const k = c.k, H = p.hand.filter(x => x !== c); let v = U(c); if (!p.lv) return v; const mine = p.table.includes(c);
+    if (k === 'birra') return this.real.length < 3 ? (this.exp.has('gold') ? 2 : .5) : v + (p.hp < p.max ? 2 : 0);
+    if (!mine && W(c)) { const w = this.weapon(p); if (w && W(w) >= W(c) && k !== 'raffica') return 1; }
+    if (!mine && blue(c) && !W(c) && p.table.some(x => x.k === k)) return 1;
+    if (MISS.includes(k) && !H.some(x => MISS.includes(x.k))) v += 2;
+    if (k === 'spara' && !this.on(p, 'raffica') && H.filter(x => x.k === 'spara').length > 1) v -= 2;
+    return v;
+  }
+  // quanto è probabile che un colpo di p vada a segno su q, da quello che si vede sul tavolo
+  aim(p, q, need = 1) {
+    if (this.ab(p, 'macigno')) need = 2; const one = this.ab(q, 'elena') || this.L(q, 'zia') ? .95 : this.ab(q, 'zia') || this.ev('regolamento') ? .42 : .17, n = q.hand.length + q.table.filter(c => GMISS.includes(c.k) && c.t < this.tn || c.k === 'cassa' && c.chg >= 2).length * 4;
+    let no = 0; for (let i = need; i <= n; i++) { let b = 1; for (let j = 0; j < i; j++) b *= (n - j) / (j + 1); no += b * one ** i * (1 - one) ** (n - i); }
+    return (1 - no) * (this.on(q, 'barile') ? .75 : 1) * (this.ab(q, 'botte') ? .75 : 1);
+  }
   // il carattere cambia da bot a bot e da partita a partita: chi è prudente, chi spara subito, chi all'inizio si nasconde
-  mood(p) { return p.mood || (p.mood = {b:Math.random() * .4 - .16, hide:p.lv && Math.random() < .35 ? this.tn + this.ps.length * (1 + Math.random()) : 0}); }
+  mood(p) { return p.mood || (p.mood = {b:p.lv ? Math.random() * .24 - .16 : Math.random() * .4 - .16, hide:p.lv && Math.random() < .35 ? this.tn + this.ps.length * (1 + Math.random()) : 0}); }
   foe(p, q) { // >0 nemico, <0 amico
     if (p === q) return -4;
     if (this.ev('wildwest')) return 1.2;
@@ -291,7 +308,7 @@ class Game {
   async shield(q, c, p, solo, bang) {
     if (!c || p === q) return false;
     if (this.immune(q, c, p)) { await this.missed(q, `${q.name} ignora la carta di quadri.`); return true; }
-    if (B(c) !== 'm') return false;
+    if (B(c) !== 'm' && !bang) return false; // con Lemat o Annie Versary anche una carta blu e' un Bang!
     if (solo && this.ab(q, 'abigail') && c.v >= 11) { await this.missed(q, `${q.name} ignora la figura.`); return true; }
     if (this.L(q, 'botte') && await this.flip(q, 'Jourdonnais', x => x.v >= 11, false)) { await this.missed(q, `${q.name} ignora la carta.`); return true; }
     if (bang) return false;
@@ -366,7 +383,7 @@ class Game {
     const a = await this.cards(p, title, o.map(c => c.id), 1, {pass:'Perdi 1 vita', why:'spara', from}); if (!a) return false;
     this.emit({t:'play', p:p.id, card:this.toss(p, a[0])}); this.molly(p); await this.pause(700); return true;
   }
-  low(p, ids) { return ids.slice().sort((a, b) => U(this.own(p, a)) - U(this.own(p, b))); }
+  low(p, ids) { return ids.slice().sort((a, b) => this.val(p, this.own(p, a)) - this.val(p, this.own(p, b))); }
   async shed(p, title, why) { if (!p.hand.length) return null; const a = await this.cards(p, title, p.hand.map(c => c.id), 1, {why}); const c = this.toss(p, a[0]); this.emit({t:'play', p:p.id, card:c}); return c; }
 
   // --- opzioni del turno. Ogni opzione: o (chiave), id carta, k effetto, t bersagli, pick, x tipo di azione, l etichetta
@@ -463,7 +480,7 @@ class Game {
   async act1(p, a) {
     const o = this.options(p).find(x => x.o === a.o), q = a.target == null ? null : this.ps[a.target], c = o.id ? this.own(p, o.id) : null, k = o.k;
     if (GIOCATE.includes(o.x)) this.played++;
-    const fire = q ? q !== p && HOSTILE.has(k) || o.x === 'rimb' : false; if (q && (fire || k === 'spara')) this.blame(p, q, 1, this.sheriff && q !== this.sheriff && o.t.includes(this.sheriff.id)); else if (q && q !== p && ['tequila', 'bicchierino', 'fantasma'].includes(k)) this.blame(p, q, -1);
+    const free = q && a.pick && q.table.some(x => x.id === a.pick && PESI.includes(x.k)), fire = q ? q !== p && HOSTILE.has(k) || o.x === 'rimb' : false; if (free) this.blame(p, q, -1); else if (q && (fire || k === 'spara')) this.blame(p, q, 1, this.sheriff && q !== this.sheriff && o.t.includes(this.sheriff.id)); else if (q && q !== p && ['tequila', 'bicchierino', 'fantasma'].includes(k)) this.blame(p, q, -1);
     if (c && c.id === this.must) this.must = null;
     const bell = this.bell; const lay = async big => { this.toss(p, c.id); this.lastK = c.k; this.say(`${p.name}: ${big || o.l}${q ? ' su ' + (q === p ? 'se stesso' : q.name) : ''}.`); this.emit({t:'play', p:p.id, card:c, to:q ? q.id : undefined, big:big || CARDS[k].n, s:k}); await this.pause(1000); };
     switch (o.x) {
@@ -483,8 +500,8 @@ class Game {
       case 'bag': this.toss(p, c.id); this.say(`${p.name}: ${o.l}.`); this.emit({t:'play', p:p.id, card:c, to:q.id, big:CARDS[k].n, s:k}); await this.pause(900); if (k === 'spara') await this.shoot(p, q); else await this.fx(p, k, q, a.pick, null); break;
       case 'use': await this.use(p, c, q, a.pick); break;
       case 'ab': await this.ability(p, k, q, a.pick); break;
-      case 'buy': { const e = this.shop.splice(o.i, 1)[0], pr = this.price(p, e); if (pr < EQUIP[e.k].c) this.used.luz = 1; p.gold -= pr; this.stock(); this.say(`${p.name} compra ${EQUIP[e.k].n}.`); await this.look({t:'buy', p:p.id, k:e.k}, 5000); await this.equip(p, e, k, q, a.pick); break; }
-      case 'junk': { const v = this.ps[o.i], i = v.eq.findIndex(e => '#' + e.id === o.o.slice(o.o.lastIndexOf('#'))), e = v.eq.splice(i, 1)[0]; p.gold -= EQUIP[e.k].c + 1; this.eqPile.push(e); this.blame(p, v); this.say(`${p.name} fa scartare ${EQUIP[e.k].n} a ${v.name}.`); this.emit({t:'buy', p:v.id, k:e.k}); await this.pause(700); break; }
+      case 'buy': { const e = this.shop.splice(o.i, 1)[0], pr = this.price(p, e); if (pr < EQUIP[e.k].c) this.used.luz = 1; p.gold -= pr; this.stock(); this.say(`${p.name} compra ${EQUIP[e.k].n}.`); await this.look({t:'buy', p:p.id, k:e.k, z:k, to:q ? q.id : undefined}, 20000); await this.equip(p, e, k, q, a.pick); break; }
+      case 'junk': { const v = this.ps[o.i], i = v.eq.findIndex(e => '#' + e.id === o.o.slice(o.o.lastIndexOf('#'))), e = v.eq.splice(i, 1)[0]; p.gold -= EQUIP[e.k].c + 1; this.eqPile.push(e); this.blame(p, v); this.say(`${p.name} fa scartare ${EQUIP[e.k].n} a ${v.name}.`); await this.look({t:'junk', p:p.id, to:v.id, k:e.k}, 20000); break; }
       case 'car': { const mv = o.i >= 10, i = o.i % 10, s = this.train.st[this.train.pos + mv - 1 - i]; this.used.car = 1; const car = this.train.cars[i]; let end = false; if (mv) { this.used.move = 1; end = await this.moveTrain(p, 1); }
         await this.payStation(p, s); if (p.alive) await this.takeCar(p, car); if (end) await this.lastStop(p, 1); break; }
       case 'feat': await this.doFeat(p, k); break;
@@ -559,7 +576,7 @@ class Game {
       case 'serbatoio': if (this.train && this.train.cars.length) { const t = await this.pick(p, 'Serbatoio: quale vagone prendi?', this.train.cars); await this.takeCar(p, t); } break;
     }
   }
-  best(p, q) { const t = q.table.filter(c => !['gattabuia', 'dinamite', 'serpente', 'bomba', 'taglia', 'c_lumber'].includes(c.k)).sort((a, b) => U(b) - U(a))[0]; return t && (U(t) > 5 || !q.hand.length) ? t.id : q.hand.length ? 'hand' : (t || q.table[0]).id; }
+  best(p, q) { const t = q.table.filter(c => !PESI.includes(c.k)).sort((a, b) => U(b) - U(a))[0]; return t && (U(t) > 5 || !q.hand.length) ? t.id : q.hand.length ? 'hand' : (t || q.table[0]).id; }
   async use(p, c, q, pick) {
     const k = c.k, D = CARDS[k]; this.say(`${p.name} usa ${D.n}${q ? ' su ' + q.name : ''}.`);
     if (D.b === 'o') this.spend(p, c, D.q); else if (k !== 'c_sleeper') this.toss(p, c.id);
@@ -590,8 +607,8 @@ class Game {
       case 'frankie': { u.fra = 1; const o = []; for (const x of this.alive) { if (x !== p && x.chg) o.push({v:'c' + x.id, l:x.name, ch:x.ch, f:this.foe(p, x)}); for (const c of x.table) if (c.chg) o.push({v:c.id, l:`${CARDS[c.k].n} (${x.name})`, k:c.k, f:this.foe(p, x)}); }
         const v = await this.choose(p, 'Da dove prendi la carica?', o, () => o.slice().sort((a, b) => b.f - a.f)[0].v); p.chg++; if (v[0] === 'c') this.ps[+v.slice(1)].chg--; else { const x = this.alive.find(y => this.own(y, v)); if (this.spend(x, this.own(x, v), 1)) await this.hurt(x, 2, null); } break; }
       case 'ringo': u.ringo = 1; for (let i = 0; i < 2 && p.chg; i++) { const l = p.table.filter(c => c.chg && c.chg < 4); if (!l.length) break; const c = await this.pick(p, 'Su quale carta sposti la carica?', l, {pass:'Basta'}); if (!c) break; c.chg++; p.chg--; } break;
-      case 'josh': { p.gold -= 2; const e = this.eqTop(); if (!e) break; await this.look({t:'buy', p:p.id, k:e.k}, 5000); const m = this.uses(p, e.k); if (!m.length) { this.eqPile.push(e); break; }
-        const v = await this.choose(p, EQUIP[e.k].n + ': come lo usi?', m.map((x, i) => ({v:i, l:x[1] || EQUIP[e.k].n, k:'eq_' + e.k})), () => 0), [z, , t, pk] = m[v]; const x = t ? await this.who(p, 'Su chi?', t, {good:z === 'bicchierino'}) : null; await this.equip(p, e, z, x, x && pk ? this.best(p, x) : 0); break; }
+      case 'josh': { p.gold -= 2; const e = this.eqTop(); if (!e) break; await this.look({t:'buy', p:p.id, k:e.k}, 20000); const m = this.uses(p, e.k); if (!m.length) { this.eqPile.push(e); break; }
+        const v = await this.choose(p, EQUIP[e.k].n + ': come lo usi?', m.map((x, i) => ({v:i, l:x[1] || EQUIP[e.k].n, k:CARDS[x[0]] && x[0] !== e.k ? x[0] : 'eq_' + e.k})), () => 0), [z, , t, pk] = m[v]; const x = t ? await this.who(p, 'Su chi?', t, {good:z === 'bicchierino'}) : null; await this.equip(p, e, z, x, x && pk ? this.best(p, x) : 0); break; }
       case 'raddie': u.raddie = (u.raddie || 0) + 1; p.gold--; this.draw(p, 1); break; case 'setaccio': u.seta = (u.seta || 0) + 1; p.gold--; this.draw(p, 1); break; case 'zaino': p.gold -= 2; this.heal(p); break;
       case 'sancho': { u.sancho = u.car = 1; const l = this.train.cars.filter(c => !this.has(p, c.k)); if (l.length) await this.takeCar(p, await this.pick(p, 'Quale vagone prendi?', l)); break; }
       case 'zippy': u.zippy = 1; if (await this.moveTrain(p, 1)) await this.lastStop(p, 1); break;
@@ -604,7 +621,7 @@ class Game {
   price(p, e) { return Math.max(0, EQUIP[e.k].c - (this.ab(p, 'luzena') && !this.used.luz)); }
   uses(p, k) { // modi di usare un equipaggiamento: [effetto, etichetta, bersagli, pick]
     const R = z => this.reach(p, z);
-    if (k === 'bottiglia') return [['scippo', 'Bottiglia: Panico!', R('scippo'), 1], ...p.hp < p.max && !p.ghost ? [['birra', 'Bottiglia: +1 vita', null]] : [], ['spara', 'Bottiglia: Bang!', R('spara')]].filter(x => !x[2] || x[2].length);
+    if (k === 'bottiglia') return [['scippo', 'Bottiglia: Panico!', R('scippo'), 1], ...p.hp < p.max && !p.ghost && this.real.length > 2 && !this.ev('reverendo') ? [['birra', 'Bottiglia: +1 vita', null]] : [], ['spara', 'Bottiglia: Bang!', R('spara')]].filter(x => !x[2] || x[2].length);
     if (k === 'complice') return [['bottega', 'Complice: Emporio', null], ['duello', 'Complice: Duello', R('duello')], ['sgambetto', 'Complice: Cat Balou', R('sgambetto'), 1]].filter(x => !x[2] || x[2].length);
     if (k === 'bicchierino') { const t = R(k); return t.length ? [[k, '', t]] : []; }
     if (k === 'ricercato') return [[k, '', this.alive.filter(q => !this.got(q, k))]];
@@ -616,7 +633,7 @@ class Game {
     if (k === 'spara') return this.shoot(p, q); if (k === 'birra') return this.heal(p);
     if (k === 'corsaoro') { this.heal(p, 9); this.extra = 'oro'; this.ended = true; return; }
     if (k === 'union') return this.draw(p, 4);
-    if (k === 'rum') { const s = new Set(); for (let i = 0; i < 4; i++) { const c = this.top(); if (!c) break; s.add(this.suit(c)); this.pile.push(c); this.emit({t:'flip', p:p.id, card:c, ok:true, why:'Rum'}); await this.pause(700); } this.did.add('yooma'); return this.heal(p, s.size); }
+    if (k === 'rum') { const s = new Set(); for (let i = 0; i < 4; i++) { const c = this.top(); if (!c) break; s.add(this.suit(c)); this.pile.push(c); this.emit({t:'flip', p:p.id, card:c, ok:true, why:'Rum'}); await this.pause(1100); } this.did.add('yooma'); return this.heal(p, s.size); }
     return this.fx(p, k, q, pick, null);
   }
 
@@ -833,6 +850,7 @@ const fallback = r => r.type === 'draft' ? {i:r.free[0]} : r.type === 'cards' ? 
 const HIT = {spara:3, duello:3, scippo:5, sgambetto:4.5, gattabuia:4, pugno:3.5, ragtime:3.5, springfield:2.6, sventagliata:3.4, tomahawk:3.6, colpo:3.6, flintlock:3.6, freccia:3.3, squaw:4.5, knife:3.2, rapina:3, mira:3.6, cancan:4, conestoga:5, derringer:4, caccia:3.6, pepperbox:3.6, pugnale:3.4, frusta:3.6, grimaldello:4.6, c_passenger:4.6, serpente:3.5, bomba:3.5, taglia:3, c_sleeper:1.5, sid:3.5, doc:1.6, flint:4, mexicali:3, jacky:2.6, ricercato:2.5, dorothy:.8};
 // il testo stampato sulla carta parla di voce: qui la regola la fa rispettare il gioco
 EVENTS.bavaglio.d = 'Tutti zitti! Scrivere in chat o mandare un\'emote costa 1 vita. Nel proprio turno si giocano 2 carte in silenzio: ognuna in più costa 1 vita. Con 1 vita sola resti muto.';
+const COLPI = new Set('spara pugno springfield sventagliata tomahawk colpo flintlock knife rapina mira derringer caccia pepperbox pugnale mitraglia howitzer sid doc mexicali jacky dorothy'.split(' '));
 const GIOCATE = ['card', 'bang', 'put', 'use', 'bag', 'sacco', 'lee', 'spot', 'will', 'flower', 'rose', 'dbl', 'rimb', 'gold'];
 function botAnswer(g, pid, r) {
   if (r.type === 'play' && r.gag && !r.must) return {end:1};
@@ -840,10 +858,10 @@ function botAnswer(g, pid, r) {
   const lv = p.lv, luck = Math.random;
   // il principiante ogni tanto si dimentica di difendersi, o sceglie a caso
   if (!lv && r.type === 'cards' && r.pass && p.hp > 1 && luck() < .3) return {};
-  if (!lv && r.type === 'choice' && luck() < .3) return {v:r.opts[luck() * r.opts.length | 0].v};
+  if (!lv && r.type === 'choice' && !r.opts.some(o => o.ch) && luck() < .3) return {v:r.opts[luck() * r.opts.length | 0].v};
   if (g.hint && r.type !== 'play') { const h = g.hint(); if (valid(r, h, g)) return h; }
   if (r.type === 'cards') return {ids:g.low(p, r.ids).slice(0, r.k)};
-  if (r.type === 'pick') { const s = r.cards.slice().sort((a, b) => U(b) - U(a)); return {id:(r.back ? s[s.length - 1] : s[0]).id}; }
+  if (r.type === 'pick') { const s = r.cards.slice().sort((a, b) => g.val(p, b) - g.val(p, a)); return {id:(r.back ? s[s.length - 1] : s[0]).id}; }
   if (r.type === 'choice') return {v:r.opts[0].v};
   let best = {end:1}, top = 0; const put = (s, a) => { s += luck() * [3, .4, .15][lv]; if (s > top + .2) { top = s; best = a; } };
   const shots = g.bangs(p).length, need = p.ghost ? 0 : p.max - p.hp, H = p.hand.length, spare = H > p.hp;
@@ -851,20 +869,26 @@ function botAnswer(g, pid, r) {
     if (!lv && !r.must && luck() < .22) continue;
     const a = {o:o.o}, c = o.id ? g.own(p, o.id) : null, k = o.k; let m = o.id === r.must ? 6 : 0;
     if (o.t) for (const t of o.t) { const q = g.ps[t], b = {...a, target:t}; let e = g.foe(p, q) * (q.ghost ? .4 : lv > 1 ? 1 + .22 * Math.max(0, 4 - q.hp) : q.hp <= 1 ? 1.3 : 1); if (o.pick) b.pick = o.pick === 't' ? q.table.slice().sort((x, y) => U(y) - U(x))[0].id : g.best(p, q);
-      if (k === 'fantasma' || k === 'bicchierino' || k === 'tequila') { e = q === p ? 1 : -e; put(e > 0 ? 3 * e + m : m, b); continue; }
-      if (e <= .25) { put(m, b); continue; } if (k === 'duello' && (lv > 1 ? shots < Math.min(2, q.hand.length) : shots < 1)) continue;
+      if (k === 'fantasma' || k === 'bicchierino' || k === 'tequila') { e = q === p ? need > 1 ? 1.6 : 1 : Math.min(1.5, -e) * (q.hp < 2 ? 1.5 : 1); put(e > 0 ? 3 * e + m : m, b); continue; }
+      // un alleato in prigione si libera
+      if (lv && e < -.5 && o.pick === 1 && 'scippo sgambetto cancan conestoga ragtime'.includes(k)) { const j = q.table.find(x => x.k === 'gattabuia' || x.k === 'serpente' || x.k === 'bomba'); if (j) { put(3.4 + m, {...b, pick:j.id}); continue; } }
+      if (e <= (q.known ? .25 : .3)) { if (m) put(m, b); continue; } // mai contro chi è, o sembra, dalla propria parte
+      if (c && ['bang', 'card', 'dbl', 'sacco'].includes(o.x) && g.immune(q, c, p)) { if (m) put(m / 2, b); continue; } // Calumet, Apache Kid: i quadri non gli fanno niente
+      if (typeof b.pick === 'number' && PESI.includes((q.table.find(x => x.id === b.pick) || {}).k)) continue; // non gli si toglie un peso
+      if (k === 'duello' && (lv > 1 ? shots < Math.min(2, q.hand.length) : shots < 1)) continue;
+      if (lv && COLPI.has(k)) e *= .55 + .65 * g.aim(p, q, o.x === 'dbl' ? 2 : 1); else if (lv && typeof b.pick === 'number') e *= 1 + .05 * (U(q.table.find(x => x.id === b.pick) || {k:'spara'}) - 5);
       if (o.x === 'bang' && c.k !== 'spara' && (U(c) > 6 || c.k === 'schivata' && p.hand.filter(x => x.k === 'schivata').length < 2)) continue;
       if (o.x === 'bang' && c.k !== 'spara' && !spare && p.hand.some(x => x.k === 'spara')) continue;
       if (o.x === 'buy') e *= .75; put((HIT[k] || 3) * e + (o.x === 'lee' ? -.5 : 0) + m, b); }
     else {
-      const w = CARDS[k] && CARDS[k].w, foes = g.others(p).reduce((s, q) => s + g.foe(p, q) * (q.hp <= 1 ? 1.5 : 1), 0); let s = 5; const sip = lv > 1 && p.hp > 2 && !spare && need < 2 ? 0 : 1;
+      const w = CARDS[k] && CARDS[k].w, all = g.others(p), foes = all.reduce((s, q) => s + (c && g.immune(q, c, p) ? 0 : g.foe(p, q) * (q.hp <= 1 ? 1.5 : 1)), 0); let s = 5; const sip = lv > 1 && p.hp > 2 && !spare && need < 2 ? 0 : 1;
       if (o.x === 'put') { if (w) { const cur = p.table.find(W); s = k === 'raffica' ? shots > 2 ? 6 : cur ? 0 : 5 : !cur || W(cur) < w && !(cur.k === 'raffica' && shots > 1) ? 6 + w / 5 : 0; } else s = k === 'dinamite' ? (p.role === 'sceriffo' ? 0 : 1) : CARDS[k].u + 1; }
       else if (o.x === 'feat') s = {frontiera:H < 2 ? 4 : 0, uomo:p.hp > 3 ? 2 : 0, eroe:p.table.some(x => blue(x) && U(x) < 6) ? 2 : 0, bottiglia:need ? 0 : 3}[k] ?? 5, g.did.has(k) && (s = 8);
       else if (o.x === 'car') s = 4; else if (o.x === 'junk') s = g.foe(p, g.ps[o.i]) > .8 && p.gold > 5 ? 2 : 0;
       else if (o.x === 'jose') s = U(c) < 7 || spare ? 5 : 0; else if (o.x === 'will') s = U(c) < 5 ? 3 : 0; else if (o.x === 'gold') s = need ? 0 : 3;
-      else s = {birra:need * 4 * sip, fusto:need * 4, borraccia:need * 3, giro:need ? 2.5 : 0, whisky:need > 1 ? 5 : need * 2, ultimogiro:need * 4, cicchetto:need * 4, zaino:need * 4, cerotto:spare ? 3 : 0, wengam:p.hp > 3 && H < 3 ? 3 : 0, mitraglia:foes * 3, agguato:foes * 3, howitzer:foes * 3, bandidos:foes * 2.4, rissa:foes * 2, poker:foes * 2.6, c_circus:foes * 1.6, ruggine:3,
+      else s = {birra:need * 4 * sip, fusto:need * 4, borraccia:need * 3, giro:(need ? 2.5 : 0) - (lv ? all.reduce((s, q) => s + (q.hp < q.max && !q.ghost ? Math.max(-1.5, Math.min(1.5, g.foe(p, q))) : 0), 0) : 0), whisky:need > 1 ? 5 : need * 2, ultimogiro:need * 4, cicchetto:need * 4, zaino:need * 4, cerotto:spare ? 3 : 0, wengam:p.hp > 3 && H < 3 ? 3 : 0, mitraglia:foes * 3, agguato:foes * 3, howitzer:foes * 3, bandidos:foes * 2.4, rissa:foes * 2, poker:foes * 2.6, c_circus:foes * 1.6, ruggine:3,
         bottega:4, tornado:4, mostwanted:3, ricarica:3, campanile:0, c_express:H < 2 ? 5 : 0, scambio:2, vapore:2, rosa:foes > 0 ? 1 : 0, corsaoro:9, rum:need * 2.5, bass:spare ? 3 : 0, frankie:5, ringo:2, sancho:7, zippy:2, josh:3, raddie:5, setaccio:5, c_cattle:3, c_coal:4, c_lounge:6, c_mail:7}[k] ?? (EQUIP[k] ? 6 : 8);
-      put(s + (s > 0 || m ? m : 0), a);
+      if (s > .2 || m) put(s + m, a);
     }
   }
   if (best.end && r.must) return {};
