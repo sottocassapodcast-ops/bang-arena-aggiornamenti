@@ -2,6 +2,8 @@
 (function (root) {
 'use strict';
 const {CARDS, STATIONS, LOCO, DECKS, CHARS, LEG, EVENTS, EQUIP, FEATS, EXP, ROLES, ROLESET} = root.BangData;
+// prima: gli ultimi ruoli avuti, dal piu' recente. Appena uscito pesa 0.4, due di fila 0.1, tre di fila quasi mai
+const PESO = (prima, r) => prima[0] !== r ? 1 : prima[1] !== r ? .4 : prima[2] !== r ? .1 : .02;
 const rngOf = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const OVER = Symbol('over'), B = c => CARDS[c.k].b, W = c => CARDS[c.k].w, U = c => CARDS[c.k].u, blue = c => 'bow'.includes(B(c));
@@ -29,11 +31,11 @@ class Game {
     const roles = this.shuffle(ROLESET[n].split(' ')), chars = this.shuffle(Object.keys(CHARS).filter(k => X.has('legends') ? !CHARS[k].x : !CHARS[k].x || X.has(CHARS[k].x)));
     this.solo = n === 3; this.free = chars.slice(n);
     this.ps = names.map((x, i) => { const max = CHARS[chars[i]].hp;
-      return {id:i, name:x.name, bot:!!x.bot, role:null, ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:false}; });
+      return {id:i, name:x.name, bot:!!x.bot, prima:Array.isArray(x.prima) ? x.prima.slice(0, 3) : [], role:null, ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:false}; });
     this.seats = this.ps.map(p => p.id); this.sheriff = null; this.first = this.turn = 0; this.draft = draft ? {roles, cards:roles.map(() => null)} : null; if (!draft) this.cast(roles);
     // mazzi delle espansioni
     const evs = x => Object.keys(EVENTS).filter(k => EVENTS[k].x === x), cut = l => this.shuffle(l.filter(k => !EVENTS[k].last));
-    this.events = []; this.event = null; this.wws = null; this.wild = [];
+    this.events = []; this.event = null; this.wws = null; this.wild = []; this.gags = [];
     if (X.has('noon') || X.has('fist')) { const l = [...X.has('noon') ? evs('noon') : [], ...X.has('fist') ? evs('fist') : []], m = cut([...l, ...X.has('wanted') ? evs('wanted') : []]).slice(0, 12); this.events = [this.shuffle(l.filter(k => EVENTS[k].last))[0], ...m];
       if (m.includes('identita')) for (const p of this.ps) p.ch2 = this.free.pop() || null; }
     if (X.has('wild')) this.wild = [evs('wild').find(k => EVENTS[k].last), ...cut(evs('wild'))];
@@ -47,12 +49,14 @@ class Game {
     this.ps.forEach((p, i) => { p.role = roles[i]; p.known = this.solo || p.role === 'sceriffo'; if (p.role === 'sceriffo') { p.max++; p.hp++; } });
     this.sheriff = this.ps.find(p => p.role === 'sceriffo') || null; this.first = (this.sheriff || this.ps.find(p => p.role === 'vice')).id; this.turn = this.first;
   }
+  // la carta coperta si decide quando la si sceglie: fra quelle rimaste tutte valgono uguale, ma i ruoli che quella persona ha appena avuto escono meno
+  sorte(p, i, free) { const R = this.draft.roles, w = free.map(j => PESO(p.prima, R[j])); let x = this.rng() * w.reduce((a, b) => a + b, 0), n = 0; while (n < free.length - 1 && (x -= w[n]) >= 0) n++; const j = free[n]; [R[i], R[j]] = [R[j], R[i]]; }
   async pickRoles() {
     const d = this.draft; this.emit({t:'cards'}); await this.pause(1500);
     for (const p of this.ps) {
       const free = d.cards.flatMap((x, i) => x === null ? [i] : []); this.turn = p.id;
       const i = free.length === 1 && p.bot ? free[0] : (await this.ask(p, {type:'draft', free}, () => ({i:free[Math.random() * free.length | 0]}))).i;
-      d.cards[i] = p.id; p.role = d.roles[i]; this.emit({t:'card', p:p.id, i}); await this.pause(p.bot ? 900 : 1300);
+      this.sorte(p, i, free); d.cards[i] = p.id; p.role = d.roles[i]; this.emit({t:'card', p:p.id, i}); await this.pause(p.bot ? 900 : 1300);
     }
     await this.pause(2200); this.draft = null; this.cast(this.ps.map(p => p.role)); this.emit({t:'cast'}); await this.pause(3200);
   }
@@ -68,12 +72,18 @@ class Game {
   say(t) { this.lines.push(t); if (this.lines.length > 60) this.lines.shift(); }
   note(p, t) { this.emit({t:'note', p:p.id, x:t}); }
   // hint: risposta suggerita, la usano i bot e chi lascia scadere il tempo
-  async ask(p, req, hint) {
+  async ask(p, req, hint) { const a = await this.ask_(p, req, hint); for (const i of a.zitti || []) await this.gag(this.ps[i]); return a; }
+  // Bavaglio: chi ha parlato (chat, emote) paga alla prima risposta registrata, cosi' una partita ripresa torna identica
+  muto(i) { const p = this.ps[i]; return this.ev('bavaglio') && p && p.alive && !p.ghost && p.hp < 2; }
+  talk(i) { const p = this.ps[i]; if (this.ev('bavaglio') && p && p.alive && !p.ghost && p.hp > 1 && !this.gags.includes(i)) this.gags.push(i); }
+  async gag(p) { if (!this.ev('bavaglio') || !p.alive || p.ghost || p.hp < 2) return; this.say(`${p.name} ha parlato! Il Bavaglio costa 1 vita.`); p.hp--; this.emit({t:'hit', p:p.id, k:1}); await this.pause(1150); }
+  async ask_(p, req, hint) {
     if (this.replaying) return this.log[this.li++];
     this.waiting = p.id; this.req = req; this.hint = hint; req.n = ++this.reqN; this.emit();
     let a = await this.hooks.ask(p.id, req);
     if (!valid(req, a, this)) a = botAnswer(this, p.id, req);
     if (!valid(req, a, this)) a = fallback(req);
+    a = {...a}; delete a.zitti; if (this.gags.length) a.zitti = this.gags.splice(0);
     this.log.push(a); this.li++; this.waiting = null; this.req = null; this.hint = null; return a;
   }
   async choose(p, title, opts, hint) { return opts.length === 1 ? opts[0].v : (await this.ask(p, {type:'choice', title, opts}, hint && (() => ({v:hint()})))).v; }
@@ -452,7 +462,7 @@ class Game {
   // --- azioni
   async act1(p, a) {
     const o = this.options(p).find(x => x.o === a.o), q = a.target == null ? null : this.ps[a.target], c = o.id ? this.own(p, o.id) : null, k = o.k;
-    if (['card', 'bang', 'put', 'use', 'bag', 'sacco', 'lee', 'spot', 'will', 'flower', 'rose', 'dbl', 'rimb', 'gold'].includes(o.x)) this.played++;
+    if (GIOCATE.includes(o.x)) this.played++;
     const fire = q ? q !== p && HOSTILE.has(k) || o.x === 'rimb' : false; if (q && (fire || k === 'spara')) this.blame(p, q, 1, this.sheriff && q !== this.sheriff && o.t.includes(this.sheriff.id)); else if (q && q !== p && ['tequila', 'bicchierino', 'fantasma'].includes(k)) this.blame(p, q, -1);
     if (c && c.id === this.must) this.must = null;
     const bell = this.bell; const lay = async big => { this.toss(p, c.id); this.lastK = c.k; this.say(`${p.name}: ${big || o.l}${q ? ' su ' + (q === p ? 'se stesso' : q.name) : ''}.`); this.emit({t:'play', p:p.id, card:c, to:q ? q.id : undefined, big:big || CARDS[k].n, s:k}); await this.pause(1000); };
@@ -740,9 +750,10 @@ class Game {
       if (this.ev('ranch') && p.hand.length) { const ids = p.hand.map(c => c.id), a = await this.ask(p, {type:'cards', upto:1, title:'Ranch: quante carte vuoi cambiare?', ids, k:ids.length, pass:'Nessuna', why:'ranch'}, () => { const l = ids.filter(i => U(this.own(p, i)) < 5); return l.length ? {ids:l} : {}; }); if (a.ids) { a.ids.forEach(i => this.toss(p, i)); this.draw(p, a.ids.length); } }
       if (this.ev('manette')) { const s = await this.choose(p, 'Manette: quale seme giocherai?', Object.keys(SUITS).map(v => ({v, l:SUITS[v][0].toUpperCase() + SUITS[v].slice(1), s:v})), () => Object.keys(SUITS).sort((a, b2) => p.hand.filter(c => c.c === b2).length - p.hand.filter(c => c.c === a).length)[0]); this.suitOnly = s; this.say(`${p.name} giocherà solo ${SUITS[s]}.`); }
       for (let i = 0; p.alive && !this.ended && i < 120; i++) {
-        const opts = this.options(p), must = this.must && opts.some(o => o.id === this.must && ['card', 'put', 'bang', 'gold'].includes(o.x)) ? this.must : 0;
-        if (!opts.length) { this.note(p, 'Nessuna mossa'); await this.pause(500); break; } const a = await this.ask(p, {type:"play", opts, must}); if (a.end) break;
-        await this.act1(p, a); await this.settle();
+        const zit = this.ev('bavaglio') && this.played > 1 && !this.must, opts = this.options(p).filter(o => !zit || p.ghost || p.hp > 1 || !GIOCATE.includes(o.x)), must = this.must && opts.some(o => o.id === this.must && ['card', 'put', 'bang', 'gold'].includes(o.x)) ? this.must : 0;
+        if (!opts.length) { this.note(p, 'Nessuna mossa'); await this.pause(500); break; } const a = await this.ask(p, {type:"play", opts, must, gag:zit && !p.ghost ? 1 : 0}); if (a.end) break;
+        const g0 = this.played; await this.act1(p, a); await this.settle();
+        if (zit && this.played > g0 && p.alive && !p.ghost && p.hp > 1 && !this.winner) { this.say(`Troppe carte col Bavaglio: ${p.name} perde 1 vita.`); await this.hurt(p, 1, null); }
       }
       if (!p.alive) return;
       if (this.ev('susanna') && this.played < 3 && !this.ended) { this.say('Meno di 3 carte giocate: Miss Susanna non perdona.'); await this.hurt(p, 1, null); if (!p.alive) return; }
@@ -820,7 +831,11 @@ const fallback = r => r.type === 'draft' ? {i:r.free[0]} : r.type === 'cards' ? 
 
 // --- bot: valore di ogni mossa
 const HIT = {spara:3, duello:3, scippo:5, sgambetto:4.5, gattabuia:4, pugno:3.5, ragtime:3.5, springfield:2.6, sventagliata:3.4, tomahawk:3.6, colpo:3.6, flintlock:3.6, freccia:3.3, squaw:4.5, knife:3.2, rapina:3, mira:3.6, cancan:4, conestoga:5, derringer:4, caccia:3.6, pepperbox:3.6, pugnale:3.4, frusta:3.6, grimaldello:4.6, c_passenger:4.6, serpente:3.5, bomba:3.5, taglia:3, c_sleeper:1.5, sid:3.5, doc:1.6, flint:4, mexicali:3, jacky:2.6, ricercato:2.5, dorothy:.8};
+// il testo stampato sulla carta parla di voce: qui la regola la fa rispettare il gioco
+EVENTS.bavaglio.d = 'Tutti zitti! Scrivere in chat o mandare un\'emote costa 1 vita. Nel proprio turno si giocano 2 carte in silenzio: ognuna in più costa 1 vita. Con 1 vita sola resti muto.';
+const GIOCATE = ['card', 'bang', 'put', 'use', 'bag', 'sacco', 'lee', 'spot', 'will', 'flower', 'rose', 'dbl', 'rimb', 'gold'];
 function botAnswer(g, pid, r) {
+  if (r.type === 'play' && r.gag && !r.must) return {end:1};
   const p = g.ps[pid];
   const lv = p.lv, luck = Math.random;
   // il principiante ogni tanto si dimentica di difendersi, o sceglie a caso
