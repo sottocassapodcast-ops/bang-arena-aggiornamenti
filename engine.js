@@ -170,7 +170,7 @@ class Game {
         for (let i = 0; i < 2; i++) { const v = p.hand.length ? await this.choose(q, 'Salvo!: da dove peschi?', [{v:'deck', l:'Dal mazzo'}, {v:'hand', l:'Dalla mano di ' + p.name}], () => 'deck') : 'deck'; if (v === 'deck') this.draw(q, 1); else await this.strip(q, p, 'hand', true); } } }
     if (n < 1) return;
     const full = p.hp >= p.max, t = this.ps[this.turn];
-    p.hp -= n; this.emit({t:'hit', p:p.id, k:n, why:how.why}); await this.pause(900);
+    p.hp -= n; this.emit({t:'hit', p:p.id, k:n, why:how.why}); await this.pause(1150);
     if (src && src !== p) { if (this.exp.has('gold')) { src.gold += n; } if (src === t) { this.hits.add(p.id); if (this.hits.size > 1) this.did.add('gang'); if (how.bang && full) this.did.add('veloce'); } }
     while (p.hp <= 0) {
       const beer = this.real.length > 2 && !this.ev('reverendo') ? p.hand.filter(c => c.k === 'birra') : [], doc = this.ab(p, 'cerotto') && p.hand.length > 1, bag = this.got(p, 'zaino') && p.gold >= 2;
@@ -276,7 +276,7 @@ class Game {
     return r;
   }
   immune(q, c, p) { return p !== q && c.c !== 'x' && this.suit(c) === 'y' && (this.ab(q, 'apache') || this.got(q, 'calumet')); }
-  missed(q, t) { this.say(t); this.emit({t:'miss', p:q.id}); return this.pause(800); }
+  missed(q, t) { this.say(t); this.emit({t:'miss', p:q.id}); return this.pause(1050); }
   // difese generali contro una carta marrone. true = evitata
   async shield(q, c, p, solo, bang) {
     if (!c || p === q) return false;
