@@ -302,3 +302,8 @@ input[type=range]::-moz-range-track{height:16px;border:3px solid var(--crema);bo
 .dds{display:grid;gap:6px}.dds>span{display:flex;gap:9px;align-items:center}.dds>span>.occ{flex:none;width:2.1em;height:1.5em;padding:.2em .25em;margin:0}
 .dd{display:none;position:absolute;left:-1px;right:-1px;bottom:-2px;z-index:2;font:400 11px/1.25 Bangers,Impact,sans-serif;border-radius:0 0 6px 6px;overflow:hidden}.dd u{flex:1;text-align:center;text-decoration:none;background:#fbe9c0;color:#3a1a10}.dd u+u{background:#9c2413;color:#fff}
 .ph #seats .dd{display:flex}.oriz.few #seats .dd{font-size:10px}
+/* nome e significato ben staccati: fascia per il personaggio, colore per le carte in gioco */
+.abl{padding:0;overflow:hidden;display:flex;flex-direction:column}.abl>b{padding:.2em .5em .16em;background:#7d2415;color:#ffe9b8;letter-spacing:.03em;line-height:1.15;text-shadow:0 1px 0 #3a0c05}.abl p{margin:0;padding:.38em .62em .3em;color:#3f2115;letter-spacing:.015em}
+.dead .abl>b{background:#4d3a33}.ph .abl{padding:0}.ph .abl>b{padding:1px 4px}.ph .abl p{padding:2px 4px 3px}
+.tile b{color:#174a8c}.tile.tv b{color:#1f6b2c}.tile.to b{color:#a34700}.tile.tw b{color:#7a3a14}.tile.tn b{color:#7a5a00}.tile i{color:#3b3b3b;margin-top:.22em;padding-top:.2em;border-top:1px solid #0003}.eqs.tiny .tile i{margin-top:.1em;padding-top:.08em}
+.defs b{color:#ffd76a}
