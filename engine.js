@@ -19,8 +19,8 @@ const HARM = {vice:{sceriffo:.04, vice:.3, fuori:.9, rinnegato:.65}, fuori:{scer
 const HELP = {vice:{sceriffo:1, vice:.8, fuori:.15, rinnegato:.3}, fuori:{sceriffo:.06, vice:.2, fuori:1, rinnegato:.4}, rinnegato:{sceriffo:.5, vice:.4, fuori:.4, rinnegato:.4}};
 
 class Game {
-  // names:[{name,bot}], hooks:{ask(pid,req), view(ev), pause(ms)}, log: risposte già date (ripresa), exp: espansioni scelte
-  constructor(names, seed, hooks, log, exp) {
+  // names:[{name,bot}], hooks:{ask(pid,req), view(ev), pause(ms)}, log: risposte già date (ripresa), exp: espansioni scelte, draft: i ruoli si pescano da carte coperte, uno alla volta
+  constructor(names, seed, hooks, log, exp, draft) {
     const X = this.exp = new Set(exp || []), n = names.length;
     this.rng = rngOf(seed); this.hooks = hooks; this.log = log || []; this.li = 0; this.lines = []; this.reqN = 0; this.acts = []; this.idea = new Map();
     this.deck = []; this.pile = []; this.centre = null; this.ids = 0; this.tn = 0;
@@ -28,10 +28,9 @@ class Game {
     this.total = this.deck.length; this.shuffle(this.deck);
     const roles = this.shuffle(ROLESET[n].split(' ')), chars = this.shuffle(Object.keys(CHARS).filter(k => X.has('legends') ? !CHARS[k].x : !CHARS[k].x || X.has(CHARS[k].x)));
     this.solo = n === 3; this.free = chars.slice(n);
-    this.ps = names.map((x, i) => { const max = CHARS[chars[i]].hp + (roles[i] === 'sceriffo' ? 1 : 0);
-      return {id:i, name:x.name, bot:!!x.bot, role:roles[i], ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:this.solo || roles[i] === 'sceriffo'}; });
-    this.seats = this.ps.map(p => p.id); this.sheriff = this.ps.find(p => p.role === 'sceriffo') || null;
-    this.first = (this.sheriff || this.ps.find(p => p.role === 'vice')).id; this.turn = this.first;
+    this.ps = names.map((x, i) => { const max = CHARS[chars[i]].hp;
+      return {id:i, name:x.name, bot:!!x.bot, role:null, ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:false}; });
+    this.seats = this.ps.map(p => p.id); this.sheriff = null; this.first = this.turn = 0; this.draft = draft ? {roles, cards:roles.map(() => null)} : null; if (!draft) this.cast(roles);
     // mazzi delle espansioni
     const evs = x => Object.keys(EVENTS).filter(k => EVENTS[k].x === x), cut = l => this.shuffle(l.filter(k => !EVENTS[k].last));
     this.events = []; this.event = null; this.wws = null; this.wild = [];
@@ -43,6 +42,20 @@ class Game {
     if (X.has('legends')) { this.featDeck = this.shuffle(Object.keys(FEATS)); this.featOut = []; this.feats = []; this.newFeat(); }
     this.reset();
   }
+  // ruoli assegnati: lo Sceriffo si scopre e ha una vita in piu'. In tre sono tutti scoperti
+  cast(roles) {
+    this.ps.forEach((p, i) => { p.role = roles[i]; p.known = this.solo || p.role === 'sceriffo'; if (p.role === 'sceriffo') { p.max++; p.hp++; } });
+    this.sheriff = this.ps.find(p => p.role === 'sceriffo') || null; this.first = (this.sheriff || this.ps.find(p => p.role === 'vice')).id; this.turn = this.first;
+  }
+  async pickRoles() {
+    const d = this.draft; this.emit({t:'cards'}); await this.pause(1500);
+    for (const p of this.ps) {
+      const free = d.cards.flatMap((x, i) => x === null ? [i] : []); this.turn = p.id;
+      const i = free.length === 1 && p.bot ? free[0] : (await this.ask(p, {type:'draft', free}, () => ({i:free[Math.random() * free.length | 0]}))).i;
+      d.cards[i] = p.id; p.role = d.roles[i]; this.emit({t:'card', p:p.id, i}); await this.pause(p.bot ? 900 : 1300);
+    }
+    await this.pause(2200); this.draft = null; this.cast(this.ps.map(p => p.role)); this.emit({t:'cast'}); await this.pause(3200);
+  }
   reset() { this.shots = 0; this.used = {}; this.played = 0; this.did = new Set(); this.featDone = false; this.hits = new Set(); this.bell = null; this.suitOnly = null; this.must = null; this.lastK = null; this.brown = null; this.healed = false; this.dodging = null; }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = this.rng() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
   get replaying() { return this.li < this.log.length; }
@@ -50,6 +63,8 @@ class Game {
   get real() { return this.ps.filter(p => p.alive && !p.ghost); }
   emit(ev) { if (!this.replaying) this.hooks.view(ev || null); }
   async pause(ms) { if (!this.replaying) await this.hooks.pause(ms); }
+  // una carta da leggere: si va avanti quando tutti hanno premuto Avanti, o scaduto il tempo
+  async look(ev, ms) { if (this.replaying) return; this.looking = {n:this.lookN = (this.lookN || 0) + 1, ms}; this.emit(ev); await (this.hooks.look ? this.hooks.look(ms, this.lookN) : this.hooks.pause(ms)); this.looking = null; }
   say(t) { this.lines.push(t); if (this.lines.length > 60) this.lines.shift(); }
   note(p, t) { this.emit({t:'note', p:p.id, x:t}); }
   // hint: risposta suggerita, la usano i bot e chi lascia scadere il tempo
@@ -458,7 +473,7 @@ class Game {
       case 'bag': this.toss(p, c.id); this.say(`${p.name}: ${o.l}.`); this.emit({t:'play', p:p.id, card:c, to:q.id, big:CARDS[k].n, s:k}); await this.pause(900); if (k === 'spara') await this.shoot(p, q); else await this.fx(p, k, q, a.pick, null); break;
       case 'use': await this.use(p, c, q, a.pick); break;
       case 'ab': await this.ability(p, k, q, a.pick); break;
-      case 'buy': { const e = this.shop.splice(o.i, 1)[0], pr = this.price(p, e); if (pr < EQUIP[e.k].c) this.used.luz = 1; p.gold -= pr; this.stock(); this.emit({t:'buy', p:p.id, k:e.k}); this.say(`${p.name} compra ${EQUIP[e.k].n}.`); await this.pause(900); await this.equip(p, e, k, q, a.pick); break; }
+      case 'buy': { const e = this.shop.splice(o.i, 1)[0], pr = this.price(p, e); if (pr < EQUIP[e.k].c) this.used.luz = 1; p.gold -= pr; this.stock(); this.say(`${p.name} compra ${EQUIP[e.k].n}.`); await this.look({t:'buy', p:p.id, k:e.k}, 5000); await this.equip(p, e, k, q, a.pick); break; }
       case 'junk': { const v = this.ps[o.i], i = v.eq.findIndex(e => '#' + e.id === o.o.slice(o.o.lastIndexOf('#'))), e = v.eq.splice(i, 1)[0]; p.gold -= EQUIP[e.k].c + 1; this.eqPile.push(e); this.blame(p, v); this.say(`${p.name} fa scartare ${EQUIP[e.k].n} a ${v.name}.`); this.emit({t:'buy', p:v.id, k:e.k}); await this.pause(700); break; }
       case 'car': { const mv = o.i >= 10, i = o.i % 10, s = this.train.st[this.train.pos + mv - 1 - i]; this.used.car = 1; const car = this.train.cars[i]; let end = false; if (mv) { this.used.move = 1; end = await this.moveTrain(p, 1); }
         await this.payStation(p, s); if (p.alive) await this.takeCar(p, car); if (end) await this.lastStop(p, 1); break; }
@@ -499,8 +514,10 @@ class Game {
       case 'duello': { let x = q, y = p; while (await this.giveShot(x, `Duello con ${y.name}: rispondi con un Bang!`, y.id)) [x, y] = [y, x];
         this.say(`${x.name} perde il duello.`); if (x.id === this.turn) this.did.add('ballata'); await this.hurt(x, 1, x === p ? null : p, {card:c}); break; }
       case 'bottega': { this.centre = []; const l = [p, ...await this.mass(p, n)]; for (const _ of l) { const t = this.top(); if (t) this.centre.push(t); }
-        for (const x of l) { if (!this.centre.length) break; const t = await this.pick(x, 'Emporio: scegli una carta', this.centre); this.centre.splice(this.centre.indexOf(t), 1); x.hand.push(t); this.say(`${x.name} prende ${CARDS[t.k].n}.`); this.emit({t:'draw', p:x.id, k:1}); await this.pause(500); }
-        this.pile.push(...this.centre); this.centre = null; break; }
+        // scoperte per tutti: si vede chi prende cosa
+        const E = this.emp = {cards:this.centre.map(t => ({id:t.id, k:t.k, c:t.c, v:t.v})), who:this.centre.map(() => null), now:p.id}; this.emit(); await this.pause(900);
+        for (const x of l) { if (!this.centre.length) break; E.now = x.id; this.emit(); const t = await this.pick(x, 'Emporio: scegli una carta', this.centre); this.centre.splice(this.centre.indexOf(t), 1); x.hand.push(t); this.say(`${x.name} prende ${CARDS[t.k].n}.`); E.who[E.cards.findIndex(y => y.id === t.id)] = x.id; this.emit({t:'took', p:x.id, card:t}); await this.pause(900); }
+        E.now = null; this.emit(); await this.pause(2000); this.pile.push(...this.centre); this.centre = null; this.emp = null; this.emit(); break; }
       case 'pugno': case 'springfield': case 'tomahawk': case 'colpo': case 'flintlock': {
         let l = [q]; if (k === 'colpo') while (this.charges(p) >= 1) { const r = this.reach(p, 'spara').filter(x => !l.includes(x)); const x = r.length && await this.who(p, 'Paghi 1 carica per un altro bersaglio?', r, {pass:'Basta così', min:.3}); if (!x) break; this.payChg(p, 1); this.blame(p, x); l.push(x); }
         for (const x of l) { const hit = await this.shoot(p, x, {card:c, solo:l.length < 2}); if (k === 'flintlock' && !hit && p.alive && c && this.charges(p) >= 2 && await this.may(p, 'Flintlock: paghi 2 cariche per riprenderla?', 'Riprendila', () => 1, k)) { this.payChg(p, 2); this.back(p, c); } } break; }
@@ -563,7 +580,7 @@ class Game {
       case 'frankie': { u.fra = 1; const o = []; for (const x of this.alive) { if (x !== p && x.chg) o.push({v:'c' + x.id, l:x.name, ch:x.ch, f:this.foe(p, x)}); for (const c of x.table) if (c.chg) o.push({v:c.id, l:`${CARDS[c.k].n} (${x.name})`, k:c.k, f:this.foe(p, x)}); }
         const v = await this.choose(p, 'Da dove prendi la carica?', o, () => o.slice().sort((a, b) => b.f - a.f)[0].v); p.chg++; if (v[0] === 'c') this.ps[+v.slice(1)].chg--; else { const x = this.alive.find(y => this.own(y, v)); if (this.spend(x, this.own(x, v), 1)) await this.hurt(x, 2, null); } break; }
       case 'ringo': u.ringo = 1; for (let i = 0; i < 2 && p.chg; i++) { const l = p.table.filter(c => c.chg && c.chg < 4); if (!l.length) break; const c = await this.pick(p, 'Su quale carta sposti la carica?', l, {pass:'Basta'}); if (!c) break; c.chg++; p.chg--; } break;
-      case 'josh': { p.gold -= 2; const e = this.eqTop(); if (!e) break; this.emit({t:'buy', p:p.id, k:e.k}); await this.pause(900); const m = this.uses(p, e.k); if (!m.length) { this.eqPile.push(e); break; }
+      case 'josh': { p.gold -= 2; const e = this.eqTop(); if (!e) break; await this.look({t:'buy', p:p.id, k:e.k}, 5000); const m = this.uses(p, e.k); if (!m.length) { this.eqPile.push(e); break; }
         const v = await this.choose(p, EQUIP[e.k].n + ': come lo usi?', m.map((x, i) => ({v:i, l:x[1] || EQUIP[e.k].n, k:'eq_' + e.k})), () => 0), [z, , t, pk] = m[v]; const x = t ? await this.who(p, 'Su chi?', t, {good:z === 'bicchierino'}) : null; await this.equip(p, e, z, x, x && pk ? this.best(p, x) : 0); break; }
       case 'raddie': u.raddie = (u.raddie || 0) + 1; p.gold--; this.draw(p, 1); break; case 'setaccio': u.seta = (u.seta || 0) + 1; p.gold--; this.draw(p, 1); break; case 'zaino': p.gold -= 2; this.heal(p); break;
       case 'sancho': { u.sancho = u.car = 1; const l = this.train.cars.filter(c => !this.has(p, c.k)); if (l.length) await this.takeCar(p, await this.pick(p, 'Quale vagone prendi?', l)); break; }
@@ -629,14 +646,14 @@ class Game {
     await this.featWon(p, k);
   }
   async featWon(p, k) {
-    const f = this.feats.find(x => x.k === k); this.featDone = true; this.say(`${p.name} compie l'Impresa ${FEATS[k].n}.`); this.emit({t:'feat', p:p.id, k}); await this.pause(1300);
+    const f = this.feats.find(x => x.k === k); this.featDone = true; this.say(`${p.name} compie l'Impresa ${FEATS[k].n}.`); await this.look({t:'feat', p:p.id, k}, 7000);
     if (!p.leg) return this.fame(p, f, 2);
     const l = this.prey(p), o = [...l.map(q => ({v:q.id, l:q.name, ch:q.ch})), ...this.L(p, 'dito') && this.reach(p, 'spara').length ? [{v:'b', l:'Bang! gratis'}] : []];
     this.feats.splice(this.feats.indexOf(f), 1); this.featOut.push(k); this.newFeat(); if (!o.length) return;
     const v = await this.choose(p, 'A quale Leggenda togli 1 vita?', o, () => o.filter(x => x.v !== 'b').sort((a, b) => this.foe(p, this.ps[b.v]) - this.foe(p, this.ps[a.v])).map(x => x.v)[0] ?? 'b');
     if (v === 'b') return this.shoot(p, await this.who(p, 'A chi spari?', this.reach(p, 'spara'))); this.blame(p, this.ps[v]); await this.hurt(this.ps[v], 1, p, {feat:1});
   }
-  async fame(p, f, n) { n = Math.min(n, p.fame); f.by[p.id] = n; p.fame -= n; if (!p.fame) { p.leg = true; if (p.hp < 3 && !p.ghost) p.hp = 3; this.say(`${p.name} diventa una Leggenda!`); this.emit({t:'legend', p:p.id}); await this.pause(1500); } else this.emit(); }
+  async fame(p, f, n) { n = Math.min(n, p.fame); f.by[p.id] = n; p.fame -= n; if (!p.fame) { p.leg = true; if (p.hp < 3 && !p.ghost) p.hp = 3; this.say(`${p.name} diventa una Leggenda!`); await this.look({t:'legend', p:p.id}, 7000); } else this.emit(); }
   async boast(p) {
     if (!this.feats || this.featDone || p.leg || p.fame < 1 || p.ghost) return; this.newFeat();
     if (this.feats.length > 4) { const s = f => Object.values(f.by).reduce((a, b) => a + b, 0), m = Math.max(...this.feats.map(s)), l = this.feats.filter(f => s(f) === m), k = await this.choose(p, 'Troppe Imprese: quale scarti?', l.map(f => ({v:f.k, l:FEATS[f.k].n, k:'f_' + f.k})), () => l[0].k); this.feats.splice(this.feats.findIndex(f => f.k === k), 1); this.featOut.push(k); }
@@ -645,14 +662,14 @@ class Game {
 
   // --- eventi
   async nextEvent() {
-    if (!this.events.length) return; this.event = this.events.pop(); const E = EVENTS[this.event]; this.say(`Evento: ${E.n}. ${E.d}`); this.emit({t:'event', k:this.event}); await this.pause(2600);
+    if (!this.events.length) return; this.event = this.events.pop(); const E = EVENTS[this.event]; this.say(`Evento: ${E.n}. ${E.d}`); await this.look({t:'event', k:this.event}, 12000);
     if (this.event === 'dalton') for (const p of this.alive) { const l = p.table.filter(blue); if (l.length) { const c = await this.pick(p, 'I Dalton: quale carta blu scarti?', l, {hint:() => ({id:l.slice().sort((a, b) => U(a) - U(b))[0].id})}); this.emit({t:'play', p:p.id, card:this.toss(p, c.id)}); await this.pause(400); } }
     if (this.event === 'dottore') { const m = Math.min(...this.real.map(p => p.hp)); for (const p of this.real.filter(q => q.hp === m)) this.heal(p); await this.pause(500); }
     if (this.event === 'roulette') { const s = this.ps[this.first], l = s.alive ? [s, ...this.others(s)] : this.others(s); for (let i = 0; i < 40; i++) { const p = l[i % l.length], ids = p.hand.filter(c => c.k === 'schivata' || c.k === 'spara' && this.ab(p, 'zia')).map(c => c.id), a = ids.length && await this.cards(p, 'Roulette Russa: scarti un Mancato!?', ids, 1, {pass:'Perdi 2 vite'}); if (!a) { this.emit({t:'shot', p:p.id, to:p.id}); await this.hurt(p, 2, null); break; } this.emit({t:'play', p:p.id, card:this.toss(p, a[0])}); await this.pause(400); } }
     await this.settle();
   }
   async nextWild(p) {
-    if (!this.wild.length) return; this.wws = this.wild.pop(); const E = EVENTS[this.wws]; this.say(`Wild West Show: ${E.n}. ${E.d}`); this.emit({t:'event', k:this.wws}); await this.pause(2600);
+    if (!this.wild.length) return; this.wws = this.wild.pop(); const E = EVENTS[this.wws]; this.say(`Wild West Show: ${E.n}. ${E.d}`); await this.look({t:'event', k:this.wws}, 12000);
     if (this.wws === 'helena' && await this.flip(p, 'Helena Zontero', c => this.red(c))) { const l = this.real.filter(q => q !== this.sheriff), r = this.shuffle(l.map(q => q.role)); l.forEach((q, i) => { q.role = r[i]; q.known = this.solo; }); this.forget(); this.say('I ruoli sono stati rimescolati.'); this.emit({t:'roles'}); await this.pause(1200); }
     if (this.wws === 'wildwest') this.checkWin();
   }
@@ -766,6 +783,7 @@ class Game {
     return this.alive[0];
   }
   async run() {
+    if (this.draft) await this.pickRoles();
     const X = this.exp.has('legends'), l = [this.ps[this.first], ...this.others(this.ps[this.first])];
     l.forEach((p, j) => { for (let i = 0; i < (X ? (j > 4 ? 5 : 4) : p.ch === 'spencer' ? 5 : p.hp); i++) p.hand.push(this.top()); });
     this.say(`${this.ps[this.first].name} ${this.solo ? 'è il Vice' : 'è lo Sceriffo'} e comincia.`);
@@ -778,8 +796,8 @@ class Game {
   // quello che il giocatore i può vedere
   view(i) {
     const over = !!this.winner, me = this.ps[i], open = this.ev('sacagaway') || over;
-    return {me:i, turn:this.turn, tn:this.tn, waiting:this.waiting, req:this.waiting === i ? this.req : null, deck:this.deck.length, exp:[...this.exp], seats:this.seats.slice(), solo:this.solo,
-      pile:this.pile.slice(-5), centre:this.centre, lines:this.lines.slice(-30), over:this.winner || null, event:this.event, wws:this.wws, left:this.events.length, shop:this.shop && this.shop.map(e => ({...e, c:this.waiting === i ? this.price(me, e) : EQUIP[e.k].c})),
+    return {me:i, look:this.looking || null, draft:this.draft && {cards:this.draft.cards.slice()}, turn:this.turn, tn:this.tn, waiting:this.waiting, req:this.waiting === i ? this.req : null, deck:this.deck.length, exp:[...this.exp], seats:this.seats.slice(), solo:this.solo,
+      pile:this.pile.slice(-5), centre:this.centre, emp:this.emp ? {...this.emp, who:this.emp.who.slice()} : null, lines:this.lines.slice(-30), over:this.winner || null, event:this.event, wws:this.wws, left:this.events.length, shop:this.shop && this.shop.map(e => ({...e, c:this.waiting === i ? this.price(me, e) : EQUIP[e.k].c})),
       train:this.train ? {...this.train, st:this.train.st.slice(), cars:this.train.cars.slice()} : null, feats:this.feats ? this.feats.map(f => ({k:f.k, by:{...f.by}})) : null, range:me.alive ? this.range(me) : 0, near:me.alive ? this.near(me) : 0, far:me.alive ? this.far(me) : 0,
       ps:this.ps.map(p => ({id:p.id, name:p.name, bot:p.bot, ch:p.ch, hp:p.hp, max:p.max, alive:p.alive, ghost:p.ghost || null, n:p.hand.length, table:p.table.map(c => ({...c})), eq:p.eq.slice(), gold:p.gold, chg:p.chg, fame:p.fame, leg:!!p.leg, grey:p.grey || null, copy:p.copy || null, ch2:p.id === i ? p.ch2 : null,
         hand:p.id === i || open ? p.hand.slice() : null, role:p.id === i || p.known || over ? p.role : null, team:p.team || null, won:over && this.won(p), dist:p.id !== i && p.alive && me.alive ? this.dist(me, p) : null, back:p.id !== i && p.alive && me.alive ? this.dist(p, me) : null}))};
@@ -788,6 +806,7 @@ class Game {
 
 function valid(r, a, g) {
   if (!a || typeof a !== 'object') return false;
+  if (r.type === 'draft') return r.free.includes(a.i);
   if (r.type === 'cards') return Array.isArray(a.ids) ? (r.upto ? a.ids.length > 0 && a.ids.length <= r.k : a.ids.length === r.k) && new Set(a.ids).size === a.ids.length && a.ids.every(i => r.ids.includes(i)) : !a.ids && !!r.pass;
   if (r.type === 'pick') return r.cards.some(c => c.id === a.id) || a.id == null && !!r.pass;
   if (r.type === 'choice') return r.opts.some(o => o.v === a.v);
@@ -797,7 +816,7 @@ function valid(r, a, g) {
   if (o.pick) { const q = g.ps[a.target]; return a.pick === 'hand' ? o.pick !== 't' && q.hand.length > 0 : q.table.some(c => c.id === a.pick); }
   return true;
 }
-const fallback = r => r.type === 'cards' ? (r.pass ? {} : {ids:r.ids.slice(0, r.k)}) : r.type === 'pick' ? {id:r.cards[0].id} : r.type === 'choice' ? {v:r.opts[0].v} : r.must ? (o => ({o:o.o, ...o.t ? {target:o.t[0]} : {}}))(r.opts.find(o => o.id === r.must)) : {end:1};
+const fallback = r => r.type === 'draft' ? {i:r.free[0]} : r.type === 'cards' ? (r.pass ? {} : {ids:r.ids.slice(0, r.k)}) : r.type === 'pick' ? {id:r.cards[0].id} : r.type === 'choice' ? {v:r.opts[0].v} : r.must ? (o => ({o:o.o, ...o.t ? {target:o.t[0]} : {}}))(r.opts.find(o => o.id === r.must)) : {end:1};
 
 // --- bot: valore di ogni mossa
 const HIT = {spara:3, duello:3, scippo:5, sgambetto:4.5, gattabuia:4, pugno:3.5, ragtime:3.5, springfield:2.6, sventagliata:3.4, tomahawk:3.6, colpo:3.6, flintlock:3.6, freccia:3.3, squaw:4.5, knife:3.2, rapina:3, mira:3.6, cancan:4, conestoga:5, derringer:4, caccia:3.6, pepperbox:3.6, pugnale:3.4, frusta:3.6, grimaldello:4.6, c_passenger:4.6, serpente:3.5, bomba:3.5, taglia:3, c_sleeper:1.5, sid:3.5, doc:1.6, flint:4, mexicali:3, jacky:2.6, ricercato:2.5, dorothy:.8};

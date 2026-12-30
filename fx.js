@@ -1,7 +1,7 @@
 // Polvere, fumo, scintille e schegge su un canvas sopra il tavolo. Si ferma da solo quando non c'è nulla da disegnare.
 (function () {
 'use strict';
-const cv = document.getElementById('fx'), g = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)'), R = (a, b) => a + Math.random() * (b - a), MAX = 420;
+const cv = document.getElementById('fx'), g = cv.getContext('2d'), R = (a, b) => a + Math.random() * (b - a), MAX = 420;
 let P = [], raf = 0, last = 0, W = 0, H = 0, dpr = 1; const soft = {};
 const C = {dust:'255,238,205', dark:'112,70,32', smoke:'235,228,215', black:'52,42,36', fire:'255,140,30', hot:'255,226,120', foam:'255,246,214', gold:'255,205,50', legno:'178,116,62', blood:'190,30,20', ghost:'160,225,255', green:'150,255,110', steam:'250,250,250'};
 function sprite(c) { if (soft[c]) return soft[c]; const s = document.createElement('canvas'); s.width = s.height = 64; const x = s.getContext('2d'), d = x.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, `rgba(${C[c]},.95)`); d.addColorStop(.45, `rgba(${C[c]},.45)`); d.addColorStop(1, `rgba(${C[c]},0)`); x.fillStyle = d; x.fillRect(0, 0, 64, 64); return soft[c] = s; }
@@ -22,6 +22,8 @@ function tick(now) {
 }
 const ring = (n, f) => { for (let i = 0; i < n; i++) f(i / n * 6.283 + R(-.2, .2), i); };
 const A = {
+  // quello che c'e' in aria svanisce subito
+  via() { P.forEach(p => { p.life = Math.min(p.life, Math.max(0, p.age) + 240); }); },
   dust(x, y, s = 1, w = 0) { ring(11 * s + 3 | 0, a => add('s', x + Math.cos(a) * 14 * s, y + Math.sin(a) * 8 * s, Math.cos(a) * R(1.5, 4.2) * s, Math.sin(a) * R(.6, 2) * s - .4, R(13, 26) * s, R(700, 1350), Math.random() < .7 ? 'dust' : 'dark', {wait:w})); for (let i = 0; i < 5 * s; i++) add('c', x, y, R(-4, 4) * s, R(-4, -1), R(1.2, 2.6), R(400, 700), 'dark', {g:.22, d:.98, a:.9, wait:w}); },
   // fumo e lampo allo sparo, impatto di polvere e schegge sul bersaglio
   shot([x, y], [X, Y], w = 0) { const an = Math.atan2(Y - y, X - x); x += Math.cos(an) * 46; y += Math.sin(an) * 46; add('s', x, y, 0, 0, 34, 170, 'hot', {a:1, wait:w}); for (let i = 0; i < 12; i++) { const b = an + R(-.45, .45), v = R(2, 8); add('s', x, y, Math.cos(b) * v, Math.sin(b) * v - .5, R(8, 16), R(600, 1200), 'smoke', {wait:w, d:.9, gr:2.4, a:.6}); add('k', x, y, Math.cos(b) * R(8, 16), Math.sin(b) * R(8, 16), 2, R(120, 260), 'hot', {wait:w, a:1}); }
@@ -51,12 +53,12 @@ const A = {
   brilla(x, y, w, h, n = 16) { for (let i = 0; i < n; i++) { const l = R(0, 2 * (w + h)), X = l < w ? l : l < w + h ? w : l < 2 * w + h ? l - w - h : 0, Y = l < w ? 0 : l < w + h ? l - w : l < 2 * w + h ? h : l - 2 * w - h; add('s', x + X, y + Y, R(-.5, .5), R(-1.7, -.4), R(2, 5), R(420, 900), i % 3 ? 'gold' : 'hot', {d:.98, gr:.1, a:1, wait:n > 4 ? i * 9 : 0}); } },
   puff(x, y, s = 1) { for (let i = 0; i < 4 + 7 * s; i++) add('s', x + R(-10, 10), y, R(-2.2, 2.2) * s, R(-.9, -.1), R(6, 13) * (.6 + s * .6), R(450, 900), i % 3 ? 'dust' : 'dark', {a:.6}); for (let i = 0; i < 4 * s; i++) add('f', x, y, R(-2, 2), R(-2.6, -.8), R(2, 3.6), R(600, 1000), 'dark', {g:.09, d:.985, a:.9}); }
 };
-window.Fx = new Proxy({}, {get:(_, k) => (...a) => { if (!calm.matches && !document.hidden && A[k]) A[k](...a); }});
+window.Fx = new Proxy({}, {get:(_, k) => (...a) => { if (!document.hidden && A[k]) A[k](...a); }});
 window.FxState = () => P.length;
 addEventListener('resize', size); size();
 setInterval(() => { if (!document.getElementById('home').hidden) Fx.ember(); }, 260);
 // il vento: raffiche a intervalli e versi diversi, che piegano il tavolo, si sentono e spesso portano il rotolacampo
 let side = Math.random() < .5 ? 1 : -1;
-function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || calm.matches || document.hidden) return; if (G.classList.contains('ph')) return; /* sul telefono niente vento: il tavolo e' piccolo e resta libero */ side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
+function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || document.hidden) return; side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
 window.Vento = gust; (function next() { setTimeout(() => { gust(); next(); }, R(8000, 17000)); })();
 })();
