@@ -1,21 +1,21 @@
 {
- "v": 20,
+ "v": 21,
  "launcher": 1,
- "note": "Squillo di tromba quando tocca a te, bottega dell'oro pi\u00f9 chiara, bot pi\u00f9 furbi, oggetti del saloon da colpire, inviti che portano dritto nella stanza",
+ "note": "Scelta del personaggio, suoni nuovi per ogni colpo, fuoco sistemato",
  "files": {
-  "index.html": "3f7eaacd8be2869e8a857651e52a0344b8bd607f9bccaccac7b1b66880b3fb8c",
-  "style.css": "0a1a0c7bda2c7a07e5be5978ab12fa70966ed1b1256294c4ffcb06b319450d69",
-  "engine.js": "0fb9bdc3b5328d180af9a05536b4d540e0b3d0940e6f4018975e1ec153fb53ef",
-  "audio.js": "7d5d647d3fc44549977d4d9408210088065a177676f8ddd9c8803984d3941364",
+  "index.html": "56936a80ef08a8901d70471bf205dfd5255c717f3b6cd1a38dbb0ef5c2783bc2",
+  "style.css": "1bcae82bb506f35a10e7da35992f15b8e902b58d282c44dfb2556302eb759cb4",
+  "engine.js": "6386cda56222e0ec9d48f83715a2de3b2d9d4c40b9ec10e6078f49da9902fdbc",
+  "audio.js": "66cfcc2f8f70c6cd88228767be0db29fb6a23edd402f6b76f4c5d76ec570a19a",
   "fx.js": "702518084864c5c932f3f12f72364bad72e627404133eec4bb353418b7c8b3c7",
   "net.js": "7a01b286aea32aa55de43d182a15d19aed47079ca4c176d9cf1a4efd7a7a0140",
-  "lingua.js": "d5af2756d4effc603df893481c3a56a680a0e797749add087062eeeee160c7b2",
-  "ui.js": "7c0077c4c85b607190d83273e0bf9df44ec8ff8926f38dcb41cb1ca6cf3e3acd",
+  "lingua.js": "991181b758b3d8be7bd3b2459cae66ce3a42e86b1527e03ec0f1b020e8528262",
+  "ui.js": "dfff557ff80e80491284ed87a77bc4401967f40911193fa6673a6e9eaf0a6a28",
   "pistola.js": "01b3ad7de6a7829a30d46d0218b71bc675d0acd2bb771724459988525f4185d6",
   "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa",
   "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a",
   "saloon.js": "81ed38ae8ffefbdfa52b5cd64b972aac086e017fc0f128b231bb547316ac16c7",
   "cavallo.js": "296a3b2fca7ae56a58492ab80bdd504e5eead067f0ae2057bbae9472a31cb6d6",
-  "tocca.js": "8aa9b1dbdb815ecd331b6a915677fc1f46ad8cc110d8a339bc43585cb68fd620"
+  "tocca.js": "f2562d9455b0eb2bfba73e07e0d14fab68f01d7dadcec98672bceb685da8c48d"
  }
 }

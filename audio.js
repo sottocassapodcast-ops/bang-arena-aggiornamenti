@@ -17,7 +17,11 @@ function play(n, v = 1) {
   else if (!web || b === null) { const a = new Audio(`audio/${n}.mp3`); a.volume = Math.min(1, vol.s * v); a.play().catch(() => {}); }
   else load(n).then(() => buf[n] && play(n, v));
 }
-const card = c => play(MAP[c] || (Grilletto.CARDS[c] ? Grilletto.CARDS[c].w ? 'arma' : Grilletto.CARDS[c].b === 'w' ? 'treno' : 'carta' : 'carta'));
+// colpi e gesti con un suono tutto loro (stanno in tocca.js); se manca si torna a quello di prima
+const GESTI = {pugno:'cazzotto', rissa:'rissa', pugnale:'lama', knife:'lama', tomahawk:'ascia', freccia:'freccia', fuga:'passi', grimaldello:'lucchetto', forziere:'lucchetto', mappa:'pagina', bibbia:'pagina', rimborso:'pagina', mostwanted:'pagina', scambio:'pagina', giu:'tuffo', schiva:'tuffo', salvo:'tuffo', cespuglio:'tuffo', cappello:'tuffo', sombrero:'tuffo', cactus:'cactus'};
+Object.assign(MAP, {ruggine:'metallo', ritorno:'spara', doppia:'fucile', pelo:'schivata', cassa:'barile'});
+const gesto = c => { const n = GESTI[c]; if (!n || !(window.TOCCHI || {})[n]) return false; tocco(n, .85, .95 + Math.random() * .1); return true; };
+const card = c => gesto(c) || play(MAP[c] || (Grilletto.CARDS[c] ? Grilletto.CARDS[c].w ? 'arma' : Grilletto.CARDS[c].b === 'w' ? 'treno' : 'carta' : 'carta'));
 // fine partita: la musica si abbassa e lascia il posto alla fanfara o alla pernacchia
 let last = null; // chi muore e perde subito dopo sente la pernacchia una volta sola
 function finale(win) {
@@ -32,7 +36,7 @@ function wake() {
   if (ready) { if (ac && ac.state === 'suspended') ac.resume(); if (vol.m && el.paused && el.src) el.play().catch(() => {}); return; }
   ready = true; el = new Audio(); el.onended = next;
   try { ac = new AudioContext(); gs = ac.createGain(); gs.connect(ac.destination); if (web) { gm = ac.createGain(); gm.connect(ac.destination); ac.createMediaElementSource(el).connect(gm); NAMES.forEach((n, i) => setTimeout(load, i * 40, n)); } } catch {}
-  setVol(); next();
+  setVol(); next(); setTimeout(() => scalda(), 1500);
 }
 addEventListener('pointerdown', wake); addEventListener('pointerup', wake); addEventListener('keydown', wake);
 addEventListener('visibilitychange', () => { if (!ready) return; if (document.hidden) el.pause(); else if (vol.m) el.play().catch(() => {}); });
@@ -43,6 +47,8 @@ let hiss; function wind(d, s) { if (!ready || !ac || !vol.s || ac.state !== 'run
   const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(); n.buffer = hiss; n.loop = true; f.type = 'bandpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(720 * s, t + 1.5); f.frequency.linearRampToValueAtTime(430, t + 2.5); f.frequency.linearRampToValueAtTime(640, t + 3.2); f.frequency.linearRampToValueAtTime(240, t + 4.8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.34 * s, t + 1.4); g.gain.linearRampToValueAtTime(.2 * s, t + 2.6); g.gain.linearRampToValueAtTime(0, t + 4.8); p.pan.setValueAtTime(-.7 * d, t); p.pan.linearRampToValueAtTime(.7 * d, t + 4.5); n.connect(f).connect(g).connect(p).connect(gs); n.start(); n.stop(t + 4.9); }
 // colpi sugli oggetti del campo: suoni brevi dentro tocca.js, ogni volta un po' piu' acuti o piu' gravi
 const TOC = {}; function tocco(n, v = 1, r = 1) { const d = (window.TOCCHI || {})[n]; if (!d || !ready || !ac || !vol.s) return; const go = b => { if (!b) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = r; g.gain.value = v; s.connect(g).connect(gs); s.start(); };
-  if (TOC[n]) return void TOC[n].then(go); (TOC[n] = ac.decodeAudioData(Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer).catch(() => null)).then(go); }
-window.Snd = {play, finale, wind, tocco, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
+  pronto(n).then(go); }
+function pronto(n) { return TOC[n] = TOC[n] || ac.decodeAudioData(Uint8Array.from(atob(TOCCHI[n]), c => c.charCodeAt(0)).buffer).catch(() => null); }
+const scalda = () => { if (ready && ac && window.TOCCHI) Object.keys(TOCCHI).forEach((n, i) => setTimeout(pronto, i * 40, n)); };
+window.Snd = {play, finale, wind, tocco, gesto, warm:n => ready && ac ? Promise.race([Promise.resolve(load(n)), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(), card, music, vol, set(k, v) { vol[k] = v; put('vol' + k, v); setVol(); if (k === 'm' && ready) v ? el.play().catch(() => {}) : el.pause(); }, get state() { return {ready, mode, src:el && el.src, paused:el && el.paused, buf:Object.values(buf).filter(b => b && b.getChannelData).length}; }};
 })();

@@ -29,7 +29,9 @@ class Game {
     this.deck = []; this.pile = []; this.centre = null; this.ids = 0; this.tn = 0;
     for (const e in DECKS) if (e === 'base' || X.has(e)) for (const k in DECKS[e]) for (const s of DECKS[e][k].split(' ')) this.deck.push({id:++this.ids, k, c:s[0], v:+s.slice(1)});
     this.total = this.deck.length; this.shuffle(this.deck);
-    const roles = this.shuffle(ROLESET[n].split(' ')), chars = this.shuffle(Object.keys(CHARS).filter(k => X.has('legends') ? !CHARS[k].x : !CHARS[k].x || X.has(CHARS[k].x)));
+    const roles = this.shuffle(ROLESET[n].split(' ')), mazzo = this.shuffle(Object.keys(CHARS).filter(k => X.has('legends') ? !CHARS[k].x : !CHARS[k].x || X.has(CHARS[k].x)));
+    // chi ha scelto il personaggio lo tiene, se c'e' in questa partita e non l'ha gia' preso un altro; gli altri lo pescano
+    const presi = names.map((x, i) => mazzo.includes(x.ch) && names.findIndex(y => y.ch === x.ch) === i ? x.ch : null), resto = mazzo.filter(k => !presi.includes(k)), chars = [...presi.map(k => k || resto.shift()), ...resto];
     this.solo = n === 3; this.free = chars.slice(n);
     this.ps = names.map((x, i) => { const max = CHARS[chars[i]].hp;
       return {id:i, name:x.name, bot:!!x.bot, prima:Array.isArray(x.prima) ? x.prima.slice(0, 3) : [], role:null, ch:chars[i], hp:max, max, hand:[], table:[], alive:true, lv:x.bot ? x.lv ?? 1 : 1, mood:null, eq:[], gold:0, chg:X.has('armed') ? (chars[i] === 'ringo' ? 4 : 1) : 0, fame:X.has('legends') ? 5 : 0, known:false}; });
