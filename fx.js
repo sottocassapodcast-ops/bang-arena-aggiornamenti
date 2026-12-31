@@ -63,6 +63,6 @@ addEventListener('resize', size); size();
 setInterval(() => { if (!document.getElementById('home').hidden) Fx.ember(); }, 260);
 // il vento: raffiche a intervalli e versi diversi, che piegano il tavolo, si sentono e spesso portano il rotolacampo
 let side = Math.random() < .5 ? 1 : -1;
-function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || document.hidden) return; side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
+function gust(d, s = R(.7, 1.15), roll = Math.random() < .7) { const G = document.getElementById('game'); if (G.hidden || document.hidden || d === undefined && G.classList.contains('inscena')) return; side = d || (Math.random() < .7 ? -side : side); G.style.setProperty('--vd', side); G.classList.remove('vento'); void G.offsetWidth; G.classList.add('vento'); setTimeout(() => G.classList.remove('vento'), 4200); A.wind(side, s); if (window.Snd && Snd.wind) Snd.wind(side, s); if (roll) setTimeout(() => window.Weed && Weed.roll(side), R(300, 1100)); }
 window.Vento = gust; (function next() { setTimeout(() => { gust(); next(); }, R(8000, 17000)); })();
 })();

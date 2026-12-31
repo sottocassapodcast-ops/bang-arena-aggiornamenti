@@ -74,11 +74,13 @@ const latest = () => new Promise(ok => { if (mode === 'claude' || E && !E.key ||
 // una linea caduta in silenzio si riconosce perche' non risponde piu' al ping
 const alive = w => { let ok = true; const T = setInterval(() => { if (w.readyState > 1) return clearInterval(T); if (w.readyState !== 1) return; if (!ok) { clearInterval(T); w.close(); w.onclose && w.onclose({code:1006}); w.onclose = null; return; } ok = false; w.send('ping'); }, 12000); return {pong:d => { ok = true; return d === 'pong'; }, stop:() => clearInterval(T)}; };
 function webHost(code) { return new Promise((ok, no) => {
-  const key = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''), conns = new Map(), room = emitter({code, link:{link:SITE + '#' + code}, stop() { off = true; w.onclose = null; w.close(); drop(); }}); let w, up = false, off = false, tries = 0;
+  const key = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''), conns = new Map(), room = emitter({code, link:{link:SITE + '#' + code}, stop() { off = true; clearInterval(P); clearTimeout(PT); w.onclose = null; w.close(); drop(); },
+    // scheda nell'elenco delle stanze pubbliche (null: si toglie). Le modifiche fitte partono insieme
+    pub(o) { if (!o && !pub) return; pub = o; clearTimeout(PT); if (o) PT = setTimeout(() => put({pub}), 300); else put({pub:null}); }}); let pub = null, PT, w, up = false, off = false, tries = 0;
   const drop = () => { const l = [...conns.values()]; conns.clear(); l.forEach(c => { c.open = false; c.fire('close'); }); }, put = o => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
-  const T = setTimeout(() => { if (!up) { off = true; w.close(); no(err('net')); } }, 9000);
+  const T = setTimeout(() => { if (!up) { off = true; w.close(); no(err('net')); } }, 9000), P = setInterval(() => { if (pub) put({pub}); }, 55000);
   const dial = () => { const me = w = hub('key=' + key + '&code=' + code), a = alive(me);
-    me.onmessage = m => { if (me !== w || a.pong(m.data)) return; const d = JSON.parse(m.data); if (d.ready) { tries = 0; if (!up) { up = true; clearTimeout(T); ok(room); } return; }
+    me.onmessage = m => { if (me !== w || a.pong(m.data)) return; const d = JSON.parse(m.data); if (d.ready) { tries = 0; if (pub) put({pub}); if (!up) { up = true; clearTimeout(T); ok(room); } return; }
       let c = conns.get(d.c); if (d.x) { if (c) { conns.delete(d.c); c.open = false; c.fire('close'); } return; }
       if (d.o) { c = emitter({open:true, send(o) { if (this.open) put({c:d.c, m:o}); }, close() { put({c:d.c, x:1}); }}); conns.set(d.c, c); room.fire('connection', c); } else if (c) c.fire('data', d.m); };
     // la linea di chi ospita cade: si richiama, e gli amici rientrano da soli
@@ -89,6 +91,10 @@ const webJoin = async code => { let w; return {patient:true, stop() { if (w) w.c
 // il programma ospita su internet; se il centralino non risponde resta la rete di casa
 const pcHost = code => webHost(code).catch(() => exeHost(code).then(r => { r.lan = true; return r; }));
 
-window.Net = {mode, latest, guest:!!E && !E.key, host:{claude:claudeHost, exe:pcHost, web:webHost}[mode], join:{claude:claudeJoin, exe:E && !E.key ? exeJoin : webJoin, web:webJoin}[mode],
+// elenco delle stanze pubbliche, in diretta finche' non si chiama stop. f(lista), oppure f(null) se il centralino non risponde
+const pubbliche = mode === 'web' ? location.protocol === 'https:' || !!window.BANG_SITO : mode === 'exe' && !!E.key;
+const stanze = f => { let w, off = false, T, n = 0; const dial = () => { const me = w = new WebSocket(SITE.replace(/^http/, 'ws') + 'stanze'), a = alive(me); me.onmessage = m => { if (off || a.pong(m.data)) return; try { const d = JSON.parse(m.data); if (Array.isArray(d.stanze)) { n = 0; f(d.stanze); } } catch {} }; me.onclose = () => { a.stop(); if (off || me !== w) return; if (++n > 1) f(null); T = setTimeout(dial, Math.min(15000, 1000 * 2 ** n)); }; }; dial(); return {stop() { off = true; clearTimeout(T); w.close(); }}; };
+
+window.Net = {mode, latest, pubbliche, stanze, guest:!!E && !E.key, host:{claude:claudeHost, exe:pcHost, web:webHost}[mode], join:{claude:claudeJoin, exe:E && !E.key ? exeJoin : webJoin, web:webJoin}[mode],
   desk:mode === 'claude' && window.claude && claude.use ? claude.use('desktop').catch(() => null) : Promise.resolve(null)};
 })();
