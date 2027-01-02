@@ -1,7 +1,7 @@
 {
- "v": 22,
+ "v": 23,
  "launcher": 1,
- "note": "Partita molto pi\u00f9 chiara: una mossa alla volta al centro, giallo chi agisce e rosso chi subisce, ultime mosse sul tavolo. Stanze pubbliche: chi vuole si aggiunge",
+ "note": "La stella sulla baracca non si spezza pi\u00f9 quando la colpisci, e nemmeno la trave della sella",
  "files": {
   "index.html": "cf99afc174f390a3531adaab72edbee9959d6060b0bfb4366f8ab719ce67e7da",
   "style.css": "2cf42be6556bc73b5711d79d19e73131d5b3d07889e1e44e1a4055ac020cc1e2",
@@ -10,12 +10,12 @@
   "fx.js": "626aad6b18cce58e113f6e7d74ddc1d11084d138bc97c3f041097b04f87f78aa",
   "net.js": "27eb01d6cffd685e1be0634ea0755bc28dbd6c0c02407f82f8d96360b3e51ccd",
   "lingua.js": "9fb9b26aab7d9abf763ee752828207a8d6aa9a1a3eb260af865c3a29307f23e7",
-  "ui.js": "39df71ccf3949151701fe5a78e2acffb7923d33282ade492b1d2ed5c690e029a",
+  "ui.js": "18873df01b0e5998c19492f154bfa7748117126228fa71a7dfa0ed9a5bfc1ee6",
   "pistola.js": "01b3ad7de6a7829a30d46d0218b71bc675d0acd2bb771724459988525f4185d6",
   "armi.js": "1859b3fd9a7ec44d9b695b95703d1a72a5b199c67f47972f5b81cc8f83cf26fa",
   "oggetti.js": "637a54edb3ac34af05950cafb61f0528164ebc3b49ed47a31c64302af6ac866a",
   "saloon.js": "81ed38ae8ffefbdfa52b5cd64b972aac086e017fc0f128b231bb547316ac16c7",
   "cavallo.js": "296a3b2fca7ae56a58492ab80bdd504e5eead067f0ae2057bbae9472a31cb6d6",
-  "tocca.js": "f2562d9455b0eb2bfba73e07e0d14fab68f01d7dadcec98672bceb685da8c48d"
+  "tocca.js": "f444e53aa3d6378257fde130f2bfc7d42fe19a1f521378a4515c7b13ac7640d5"
  }
 }
